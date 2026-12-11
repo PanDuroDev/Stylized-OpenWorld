@@ -15,22 +15,25 @@ Run:
     godot --headless --path . --script res://tests/godot/region_builder_tests.gd
     godot --headless --path . --script res://tests/godot/terrain3d_extension_tests.gd
     godot --headless --path . --script res://tests/godot/terrain3d_region_tests.gd
+    godot --headless --path . --script res://tests/godot/procedural_terrain_generator_tests.gd
+    godot --headless --path . --script res://tests/godot/procedural_terrain_visual_diagnostics.gd
 
 The suites cover:
 
 - World Region Builder naming, destination collisions, template validity, and Regions-container validation.
 - Terrain3D native class registration, instantiation, and reported 1.1.0 version.
-- The committed validation region's persisted Terrain3D data, height variation, two texture layers, and loaded foliage-instancer records.
+- The committed validation region's persisted Terrain3D data, controlled 8–12 m relief, p95/gentle-slope limits, two texture layers, and loaded foliage-instancer records.
+- Procedural generator determinism, seed variation, finite samples, relief/slope distribution, local extrema, adjacent-region border consistency, and before/after heightfield plus slope-map diagnostics.
 
 The Terrain3D checks require the locally installed native add-on:
 
     python tools/setup_editor_addons.py --only terrain3d
 
-To deterministically create a missing validation region:
+To regenerate the validation region intentionally:
 
-    godot --path . --script res://tools/create_first_terrain_region.gd
+    godot --headless --path . --script res://tools/create_first_terrain_region.gd -- --replace-existing
 
-The generator refuses to overwrite an existing scene or resource directory. Back up and remove only the validation region scene and its dedicated terrain resource folder before intentionally regenerating it.
+The explicit flag preserves the previous scene and terrain data in timestamped backup paths and restores them if generation fails. See docs/procedural_terrain_generator.md for the new procedural workflow.
 
 ## GitHub Actions coverage
 

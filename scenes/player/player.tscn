@@ -1,0 +1,60 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_controller"]
+[ext_resource type="Resource" path="res://resources/player/default_player_movement.tres" id="2_movement"]
+[ext_resource type="Script" path="res://scripts/player/third_person_camera_rig.gd" id="3_camera_rig"]
+
+[sub_resource type="CapsuleShape3D" id="PlayerCapsuleShape"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="PlaceholderMaterial"]
+albedo_color = Color(0.22, 0.48, 0.68, 1)
+roughness = 0.78
+
+[sub_resource type="CapsuleMesh" id="PlaceholderCapsule"]
+material = SubResource("PlaceholderMaterial")
+radius = 0.35
+height = 1.8
+
+[sub_resource type="SphereShape3D" id="CameraCollisionShape"]
+radius = 0.2
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 1
+collision_mask = 1
+floor_max_angle = 0.837758
+floor_snap_length = 0.35
+floor_constant_speed = true
+safe_margin = 0.02
+script = ExtResource("1_controller")
+movement_config = ExtResource("2_movement")
+camera_rig_path = NodePath("CameraRig")
+terrain_path = NodePath("../../Regions/ValidationMeadow/TerrainRoot/Terrain3D")
+spawn_point_path = NodePath("../PlayerSpawnPoint")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("PlayerCapsuleShape")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="PlaceholderBody" type="MeshInstance3D" parent="VisualRoot"]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("PlaceholderCapsule")
+
+[node name="CameraRig" type="Node3D" parent="."]
+top_level = true
+script = ExtResource("3_camera_rig")
+target_path = NodePath("..")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+position = Vector3(0, 1.4, 0)
+spring_length = 4.5
+margin = 0.15
+collision_mask = 1
+shape = SubResource("CameraCollisionShape")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+current = true
+fov = 70.0

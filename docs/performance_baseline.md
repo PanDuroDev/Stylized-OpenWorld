@@ -20,6 +20,14 @@ The first representative terrain sample is intentionally small and is a content/
 
 The generator prints the actual loaded region count, height range, and created transform count. The headless region test independently checks persisted region data, elevation variation, two texture assets, and the loaded instancer count. Use the CI log as the recorded source for those values rather than copying estimates into this document.
 
+## Player Prototype
+
+The player uses a single CharacterBody3D and one SpringArm3D camera rig. The placeholder capsule, camera collision shape, and current movement configuration are intentionally small. This milestone adds no production character assets, animation system, or additional runtime framework.
+
+The baseline movement values are stored in resources/player/default_player_movement.tres and documented in player_controller.md. These values are initial tuning defaults, not measured performance or final gameplay balance.
+
+The player prototype is integrated with the 256 m validation meadow. Its spawn marker is placed at the center of the designated near-flat plain; Terrain3D height data determines the vertical spawn coordinate. The region's game collision mode is configured for all saved terrain regions so the single validation tile does not depend on camera-centered collision streaming when the player first appears.
+
 ## Procedural generation measurement (2026-12-11)
 
 Measured by the dedicated GitHub Actions job on an Ubuntu 24.04 headless runner using Godot 4.8 stable and Terrain3D 1.1.0. The measurement is for one deterministic 256 × 256 sample at 1 m vertex spacing; it is not a desktop rendering benchmark.
@@ -50,7 +58,7 @@ These CPU time and memory values are specific to the hosted CI runner and this g
 
 ## Measurements Not Yet Available
 
-Automated validation uses a headless Linux CI runner. It measures procedural generation CPU time and peak process memory as recorded above, and validates resource loading, scene startup, and the Terrain3D native extension; it does **not** provide representative desktop GPU profiling.
+Automated validation uses a headless Linux CI runner. It measures procedural generation CPU time and peak process memory as recorded above, and validates resource loading, scene startup, the Terrain3D native extension, and scripted CharacterBody3D movement against the saved terrain. It does **not** provide representative desktop GPU profiling or replace manual interactive gameplay verification.
 
 The following are intentionally unreported until measured in the Godot desktop editor on the target machine:
 
@@ -58,7 +66,8 @@ The following are intentionally unreported until measured in the Godot desktop e
 - CPU and GPU frame time.
 - System RAM and VRAM use.
 - GPU model, driver, and actual rendering resolution during visual inspection.
-- Terrain rendering cost and vegetation shadow cost under a moving camera.
+- Terrain rendering/collision cost and vegetation shadow cost under a moving camera.
+- Interactive movement feel, jump clearance, crouch clearance, and camera collision in the desktop runtime.
 
 Do not infer these values from headless CI or invent benchmark numbers. Record the machine, driver, renderer, viewport, camera position, warm-up period, capture duration, and profiler source when these measurements are collected.
 

@@ -1,21 +1,18 @@
 # Contributor and Coding-Agent Instructions
 
 ## Language
-
 - Keep all repository files, documentation, comments, commit messages, and pull request text in English.
 - Do not add Arabic text to the project.
 
 ## Project Stage
-
-- The repository is establishing the technical and world-authoring foundation.
-- Do not add a player character, player controller, movement script, combat, quests, or other gameplay systems during this stage.
-- Named Input Map actions are already defined in project.godot. Future scripts must use these action names instead of hard-coded physical keys.
-- Do not treat the current world root as a finished level. It is a minimal authoring baseline.
+- The initial world-authoring foundation and first Terrain3D validation region are complete.
+- The baseline player controller and third-person camera are now in scope as defined by ISSUE #4.
+- Keep this milestone limited to replaceable character movement and camera behavior. Do not add combat, weapons, health, inventory, quests, NPCs, progression, multiplayer, or save systems.
+- Named Input Map actions are already defined in project.godot. Gameplay scripts must use these action names instead of hard-coded physical keys.
 
 ## Engine and Dependencies
-
 - Target Godot 4.8.
-- Use GDScript unless a clear project requirement justifies another language.
+- Use typed GDScript unless a clear project requirement justifies another language.
 - Terrain3D 1.1.0 stable is the primary terrain authoring dependency.
 - ProtonScatter is optional and pinned by the setup script. Verify it in the target Godot build before enabling or relying on it.
 - World Region Builder is an in-house editor plugin. Keep its scope limited to region scene creation and validation utilities.
@@ -23,22 +20,20 @@
 - Do not add overlapping terrain, foliage, or scattering plugins without a documented technical reason.
 
 ## Asset and License Rules
-
 - Verify the license of each asset or add-on before importing it.
 - Record all sources, license names, and attribution requirements in ASSET_LICENSES.md.
 - Do not commit downloaded native plugin binaries, generated import caches, or unneeded raw archives.
 - Prefer GLB/glTF for imported 3D content.
 
 ## Architecture
-
 - Keep world-wide settings in the world root.
 - Keep region-specific content inside region scenes.
+- Keep actors and spawn points under the world's Actors container, separate from region content.
 - Keep reusable resources in resources/.
 - Do not implement region streaming until representative content has been profiled.
 - Prefer small, typed, single-responsibility scripts.
 
 ## Git Workflow
-
 - Never commit directly to main.
 - Start from the latest main branch and use a focused feature or chore branch.
 - Do not rewrite or force-push another agent's branch.

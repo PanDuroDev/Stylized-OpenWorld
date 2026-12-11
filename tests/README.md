@@ -17,15 +17,17 @@ Run:
     godot --headless --path . --script res://tests/godot/terrain3d_region_tests.gd
     godot --headless --path . --script res://tests/godot/procedural_terrain_generator_tests.gd
     godot --headless --path . --script res://tests/godot/procedural_terrain_visual_diagnostics.gd
+    godot --headless --path . --script res://tests/godot/player_controller_tests.gd
 
 The suites cover:
 
 - World Region Builder naming, destination collisions, template validity, and Regions-container validation.
 - Terrain3D native class registration, instantiation, and reported 1.1.0 version.
 - The committed validation region's persisted Terrain3D data, controlled 8–12 m relief, p95/gentle-slope limits, two texture layers, and loaded foliage-instancer records.
-- Procedural generator determinism, seed variation, finite samples, controlled relief and slopes, near-flat/semi-flat coverage, largest connected landform components, per-area maximum/p95 slopes, local extrema, adjacent-region border consistency, and before/after heightfield plus slope/landform-map diagnostics.
+- Procedural generator determinism, seed variation, finite samples, controlled relief and slopes, near-flat/semi-flat coverage, largest connected landform components, per-area maximum/p95 slopes, local extrema, adjacent-region border consistency, and before/after heightfield plus landform/slope diagnostics.
+- Player movement tuning, deterministic movement helpers, camera pitch limits, player scene contracts, near-flat/semi-flat terrain grades, in-region and out-of-region boundary queries, rendered-surface spawn placement, Terrain3D physics raycast, grounded contact/floor snapping, walk-versus-sprint travel, jump/landing, crouch/stand, low-step traversal, movement on a natural slope, and SpringArm3D obstruction/recovery.
 
-The procedural visual diagnostics write heightfield-before/after, slope, and top-down landform-classification PNGs to `artifacts/`. Green identifies the near-flat plain, blue the semi-flat areas, and dark pixels the surrounding terrain.
+The procedural visual diagnostics write heightfield-before/after, slope, and top-down landform-classification PNGs to artifacts/. Green identifies the near-flat plain, blue the semi-flat areas, and dark pixels the surrounding terrain.
 
 The Terrain3D checks require the locally installed native add-on:
 
@@ -39,25 +41,28 @@ The explicit flag preserves the previous scene and terrain data in timestamped b
 
 ## GitHub Actions coverage
 
-The workflow downloads Godot 4.8 stable and the pinned Terrain3D 1.1.0 package, then runs the Python tests, project validator, deterministic region generation (when absent), native-extension test, enabled editor-plugin import, both Godot test harnesses, and main-scene startup.
+The workflows download Godot 4.8 stable and the pinned Terrain3D 1.1.0 package, then run the Python tests, repository and terrain validators, native-extension and editor-plugin imports, all applicable Godot test harnesses, terrain regeneration/diagnostics, and main-scene startup. The dedicated terrain workflow records generation time and peak process memory.
 
-It also installs the pinned ProtonScatter revision for a separate, non-blocking headless editor-import evaluation. The result is written to the Actions run summary; ProtonScatter remains optional regardless of that result until it has been inspected in the target desktop editor.
+The Godot Foundation workflow also evaluates the optional ProtonScatter revision separately. The result is recorded in the Actions summary; ProtonScatter remains optional and disabled unless separately validated in the target desktop editor.
 
-## Manual Godot 4.8 desktop-editor verification
+## Manual Godot 4.8 desktop-editor and runtime verification
 
-Automated headless checks do not replace visual editor verification. On the intended desktop build:
+Automated headless checks do not replace visual editor verification or interactive gameplay testing. On the intended desktop build:
 
-1. Confirm the World Region Builder and Terrain3D docks/tools load without errors.
-2. Open scenes/world/world.tscn; verify the validation meadow appears under Regions and is framed by the preview camera.
-3. Open validation_meadow.tscn; inspect Terrain3D height variation, material layers, and terrain data in the Terrain3D editor.
-4. Inspect the vegetation placeholders, confirm they follow the terrain surface, and verify that the asset appears under the Terrain3D instancer.
-5. Inspect the scale marker and the five template roots.
-6. Paint and undo a small terrain/material change, then close and reopen the scene to confirm the saved data remains readable.
-7. Confirm the Terrain3D GDExtension version is 1.1.0 and no native-library load warnings appear.
-8. Evaluate ProtonScatter only as a separate optional step; do not enable it in the shared project configuration unless its editor interactions also work.
+1. Confirm the World Region Builder, Terrain3D, and Procedural Terrain Generator docks load without errors.
+2. Open scenes/world/world.tscn; verify validation_meadow appears under Regions and the player appears under Actors at the designated spawn point.
+3. Open validation_meadow.tscn; inspect the near-flat plain, two semi-flat areas, surrounding undulating terrain, material layers, region boundaries, and Full/Game collision mode.
+4. Run the main scene and verify the player spawns near the center of the near-flat plain, on the rendered Terrain3D surface, without falling through, floating, or intersecting the surface.
+5. Walk and sprint across the near-flat plain, semi-flat benches, and surrounding uneven terrain. Check floor snapping, slope handling, and step assistance.
+6. Test jumping and crouching on flat and sloped ground, including return to standing height.
+7. Test SpringArm3D obstruction against the terrain and a nearby structure; confirm camera distance recovers after the obstruction is cleared.
+8. Confirm mouse capture starts only on the intended click and Escape releases it. Resize the window and check the camera remains usable.
+9. Confirm Terrain3D 1.1.0 loads without native-library warnings. Evaluate ProtonScatter only as a separate optional step.
+
+Report the exact Godot version and runtime environment. Do not describe headless tests as desktop visual or interactive verification.
 
 ## Performance measurement checklist
 
 Record the machine and GPU, OS and driver, Godot version, renderer, viewport resolution, camera position, terrain/vegetation settings, warm-up period, capture duration, frame times, CPU/GPU timings, RAM, and VRAM. Do not treat headless CI as a desktop rendering benchmark.
 
-The current automated checklist does not claim to test EditorInterface dock interactions or GPU performance.
+The automated checks do not claim to test desktop EditorInterface interactions or GPU performance.

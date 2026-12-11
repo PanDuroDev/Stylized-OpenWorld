@@ -37,6 +37,24 @@ static func calculate_horizontal_velocity(
 	)
 
 
+static func calculate_vertical_velocity(
+	current_vertical_velocity: float,
+	is_grounded: bool,
+	is_crouching: bool,
+	jump_pressed: bool,
+	gravity: float,
+	jump_velocity: float,
+	delta: float
+) -> float:
+	if is_grounded:
+		if current_vertical_velocity < 0.0:
+			current_vertical_velocity = 0.0
+		if jump_pressed and not is_crouching:
+			return jump_velocity
+		return current_vertical_velocity
+	return current_vertical_velocity - maxf(gravity, 0.0) * maxf(delta, 0.0)
+
+
 func _ready() -> void:
 	if movement_config == null:
 		movement_config = PlayerMovementConfig.new()
@@ -91,13 +109,15 @@ func _physics_process(delta: float) -> void:
 
 	velocity.x = horizontal_velocity.x
 	velocity.z = horizontal_velocity.z
-	if is_on_floor():
-		if velocity.y < 0.0:
-			velocity.y = 0.0
-		if Input.is_action_just_pressed("jump") and not _is_crouched:
-			velocity.y = movement_config.jump_velocity
-	else:
-		velocity.y -= movement_config.gravity * delta
+	velocity.y = calculate_vertical_velocity(
+		velocity.y,
+		is_on_floor(),
+		_is_crouched,
+		Input.is_action_just_pressed("jump"),
+		movement_config.gravity,
+		movement_config.jump_velocity,
+		delta
+	)
 
 	if is_on_floor() and velocity.y <= 0.0:
 		_try_step_up(horizontal_velocity * delta)

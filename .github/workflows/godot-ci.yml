@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Godot 4.8 Foundation
+    name: Validate Godot 4.8 Terrain Foundation
     runs-on: ubuntu-24.04
 
     steps:
@@ -26,16 +26,13 @@ jobs:
       - name: Run add-on setup behavior tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
-      - name: Validate repository structure
-        run: python3 tools/validate_project.py
-
-      - name: Download Godot 4.8 RC3
+      - name: Download Godot 4.8 stable
         shell: bash
         run: |
           set -euo pipefail
-          GODOT_ARCHIVE="$RUNNER_TEMP/godot-4.8-rc3.zip"
-          GODOT_DIR="$RUNNER_TEMP/godot-4.8-rc3"
-          GODOT_URL="https://downloads.godotengine.org/?version=4.8&flavor=rc3&slug=linux.x86_64.zip&platform=linux.64"
+          GODOT_ARCHIVE="$RUNNER_TEMP/godot-4.8-stable.zip"
+          GODOT_DIR="$RUNNER_TEMP/godot-4.8-stable"
+          GODOT_URL="https://downloads.godotengine.org/?version=4.8&flavor=stable&slug=linux.x86_64.zip&platform=linux.64"
 
           curl --fail --location --retry 3 "$GODOT_URL" --output "$GODOT_ARCHIVE"
           mkdir -p "$GODOT_DIR"
@@ -51,6 +48,37 @@ jobs:
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
           "$GODOT_BIN" --version
 
+      - name: Install pinned Terrain3D 1.1.0
+        run: python3 tools/setup_editor_addons.py --only terrain3d
+
+      - name: Verify Terrain3D native GDExtension
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/terrain3d-extension-tests.log"
+          "$GODOT_BIN" --headless --path . --script res://tests/godot/terrain3d_extension_tests.gd 2>&1 | tee "$LOG_FILE"
+
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR:" "$LOG_FILE"; then
+            echo "Terrain3D native extension verification reported an error."
+            exit 1
+          fi
+
+      - name: Generate validation region when it is not committed yet
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f scenes/world/regions/validation_meadow.tscn ]; then
+            LOG_FILE="$RUNNER_TEMP/terrain3d-region-generation.log"
+            "$GODOT_BIN" --headless --path . --script res://tools/create_first_terrain_region.gd 2>&1 | tee "$LOG_FILE"
+            if grep -E "SCRIPT ERROR:|Parse Error:|ERROR:" "$LOG_FILE"; then
+              echo "Terrain3D region generation reported an error."
+              exit 1
+            fi
+          fi
+
+      - name: Validate repository structure and region resources
+        run: python3 tools/validate_project.py
+
       - name: Import project and enabled editor plugins
         shell: bash
         run: |
@@ -58,8 +86,8 @@ jobs:
           LOG_FILE="$RUNNER_TEMP/godot-editor-import.log"
           "$GODOT_BIN" --headless --editor --path . --quit 2>&1 | tee "$LOG_FILE"
 
-          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" "$LOG_FILE"; then
-            echo "Godot reported a script or plugin loading error."
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|Failed to load GDExtension" "$LOG_FILE"; then
+            echo "Godot reported a script, editor-plugin, or native-extension loading error."
             exit 1
           fi
 
@@ -75,5 +103,84 @@ jobs:
             exit 1
           fi
 
-      - name: Start main scene headlessly
+      - name: Run Terrain3D region data and instancing tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/terrain3d-region-tests.log"
+          "$GODOT_BIN" --headless --path . --script res://tests/godot/terrain3d_region_tests.gd 2>&1 | tee "$LOG_FILE"
+
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR:" "$LOG_FILE"; then
+            echo "Terrain3D region validation reported an error."
+            exit 1
+          fi
+
+      - name: Start main world scene headlessly
         run: '"$GODOT_BIN" --headless --path . --quit-after 2'
+
+      - name: Evaluate optional ProtonScatter compatibility
+        shell: bash
+        run: |
+          set -uo pipefail
+          SUMMARY="$GITHUB_STEP_SUMMARY"
+          INSTALL_LOG="$RUNNER_TEMP/proton-scatter-install.log"
+          IMPORT_LOG="$RUNNER_TEMP/proton-scatter-editor-import.log"
+          PROJECT_BACKUP="$RUNNER_TEMP/project.godot.backup"
+
+          if ! python3 tools/setup_editor_addons.py --only proton-scatter >"$INSTALL_LOG" 2>&1; then
+            {
+              echo "### Optional ProtonScatter"
+              echo "Installation/evaluation unavailable on this runner. The add-on remains optional and disabled."
+              echo
+              cat "$INSTALL_LOG"
+            } >> "$SUMMARY"
+            exit 0
+          fi
+
+          cp project.godot "$PROJECT_BACKUP"
+          restore_project() { cp "$PROJECT_BACKUP" project.godot; }
+          trap restore_project EXIT
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          project = Path("project.godot")
+          text = project.read_text(encoding="utf-8")
+          needle = '"res://addons/terrain_3d/plugin.cfg")'
+          replacement = '"res://addons/terrain_3d/plugin.cfg", "res://addons/proton_scatter/plugin.cfg")'
+          if needle not in text:
+              raise SystemExit("Could not locate the Terrain3D enabled-plugin list.")
+          project.write_text(text.replace(needle, replacement, 1), encoding="utf-8")
+          PY
+
+          set +e
+          "$GODOT_BIN" --headless --editor --path . --quit >"$IMPORT_LOG" 2>&1
+          import_status=$?
+          set -e
+          restore_project
+          trap - EXIT
+
+          if [ "$import_status" -eq 0 ] && ! grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|Failed to load GDExtension|Unable to load addon" "$IMPORT_LOG"; then
+            {
+              echo "### Optional ProtonScatter"
+              echo "The pinned commit imported without detected script/native-extension errors in the Godot 4.8 stable Linux headless editor check."
+              echo "This is not a full desktop UI or production-workflow validation. ProtonScatter remains optional and disabled."
+            } >> "$SUMMARY"
+          else
+            {
+              echo "### Optional ProtonScatter"
+              echo "The pinned revision did not pass the Godot 4.8 stable Linux headless editor-import check. It remains optional and disabled."
+              echo
+              tail -n 100 "$IMPORT_LOG"
+            } >> "$SUMMARY"
+          fi
+
+      - name: Upload generated region resources for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terrain3d-validation-meadow
+          if-no-files-found: warn
+          path: |
+            scenes/world/regions/validation_meadow.tscn
+            resources/terrain/validation_meadow/

@@ -1,0 +1,58 @@
+name: Godot Foundation CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Godot 4.8 Foundation
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate repository structure
+        run: python3 tools/validate_project.py
+
+      - name: Download Godot 4.8 RC3
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_ARCHIVE="$RUNNER_TEMP/godot-4.8-rc3.zip"
+          GODOT_DIR="$RUNNER_TEMP/godot-4.8-rc3"
+          GODOT_URL="https://downloads.godotengine.org/?version=4.8&flavor=rc3&slug=linux.x86_64.zip&platform=linux.64"
+
+          curl --fail --location --retry 3 "$GODOT_URL" --output "$GODOT_ARCHIVE"
+          mkdir -p "$GODOT_DIR"
+          unzip -q "$GODOT_ARCHIVE" -d "$GODOT_DIR"
+
+          GODOT_BIN="$(find "$GODOT_DIR" -maxdepth 2 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Could not locate the Godot Linux executable in the downloaded archive."
+            exit 1
+          fi
+
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+
+      - name: Import project and enabled editor plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/godot-editor-import.log"
+          "$GODOT_BIN" --headless --editor --path . --quit 2>&1 | tee "$LOG_FILE"
+
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" "$LOG_FILE"; then
+            echo "Godot reported a script or plugin loading error."
+            exit 1
+          fi
+
+      - name: Start main scene headlessly
+        run: '"$GODOT_BIN" --headless --path . --quit-after 2'

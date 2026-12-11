@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[node name="WorldRegionTemplate" type="Node3D"]
+
+[node name="TerrainRoot" type="Node3D" parent="."]
+
+[node name="VegetationRoot" type="Node3D" parent="."]
+
+[node name="StructuresRoot" type="Node3D" parent="."]
+
+[node name="PropsRoot" type="Node3D" parent="."]
+
+[node name="EnvironmentEffectsRoot" type="Node3D" parent="."]

@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Validate the pre-player Godot project foundation."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT_FILE = ROOT / "project.godot"
+EXPECTED_MAIN_SCENE = "res://scenes/world/world.tscn"
+REQUIRED_INPUT_ACTIONS = (
+    "move_forward",
+    "move_backward",
+    "move_left",
+    "move_right",
+    "jump",
+    "sprint",
+    "crouch",
+    "interact",
+    "primary_action",
+    "secondary_action",
+    "pause_game",
+    "open_inventory",
+    "open_world_map",
+    "camera_zoom_in",
+    "camera_zoom_out",
+    "camera_reset",
+)
+FORBIDDEN_PLAYER_FILES = (
+    ROOT / "scenes/player/player.tscn",
+    ROOT / "scripts/player/player_controller.gd",
+)
+REQUIRED_PATHS = (
+    ROOT / "scenes/world/regions/region_template.tscn",
+    ROOT / "addons/world_region_builder/plugin.cfg",
+    ROOT / "addons/world_region_builder/plugin.gd",
+    ROOT / "docs/architecture.md",
+    ROOT / "docs/addons.md",
+    ROOT / "docs/input_map.md",
+    ROOT / "tools/setup_editor_addons.py",
+    ROOT / "tools/validate_project.py",
+    ROOT / "AGENTS.md",
+    ROOT / "ASSET_LICENSES.md",
+)
+TEXT_EXTENSIONS = {".md", ".gd", ".cfg", ".godot", ".py", ".tscn", ".yml"}
+ARABIC_PATTERN = re.compile(r"[\u0600-\u06FF]")
+
+
+def fail(message: str) -> int:
+    print(f"ERROR: {message}", file=sys.stderr)
+    return 1
+
+
+def validate_input_actions(project_text: str) -> str | None:
+    for action in REQUIRED_INPUT_ACTIONS:
+        block = re.search(
+            rf"^{re.escape(action)}=\{{(.*?)^\}}",
+            project_text,
+            flags=re.MULTILINE | re.DOTALL,
+        )
+        if block is None:
+            return f"Required Input Map action is missing: {action}"
+        if "events" not in block.group(1) or "Object(InputEvent" not in block.group(1):
+            return f"Input Map action has no configured event: {action}"
+    return None
+
+
+def validate_english_only() -> str | None:
+    for path in ROOT.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in TEXT_EXTENSIONS:
+            continue
+        if ".git" in path.parts or ".godot" in path.parts:
+            continue
+        try:
+            content = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if ARABIC_PATTERN.search(content):
+            return f"Arabic text found in project file: {path.relative_to(ROOT)}"
+    return None
+
+
+def main() -> int:
+    if not PROJECT_FILE.is_file():
+        return fail("project.godot is missing.")
+
+    project_text = PROJECT_FILE.read_text(encoding="utf-8")
+
+    if 'config/features=PackedStringArray("4.8")' not in project_text:
+        return fail("The project is not configured for Godot 4.8.")
+
+    main_scene_match = re.search(
+        r'^run/main_scene="([^"]+)"$',
+        project_text,
+        flags=re.MULTILINE,
+    )
+    if main_scene_match is None:
+        return fail("The main scene is not configured.")
+
+    main_scene = main_scene_match.group(1)
+    if main_scene != EXPECTED_MAIN_SCENE:
+        return fail(f"Unexpected main scene: {main_scene}")
+
+    main_scene_path = ROOT / main_scene.removeprefix("res://")
+    if not main_scene_path.is_file():
+        return fail(f"Main scene does not exist: {main_scene}")
+
+    if '3d/physics_engine="Jolt Physics"' not in project_text:
+        return fail("The built-in Jolt Physics backend is not selected.")
+
+    plugin_path = "res://addons/world_region_builder/plugin.cfg"
+    if f'enabled=PackedStringArray("{plugin_path}")' not in project_text:
+        return fail("World Region Builder is not enabled in project.godot.")
+
+    input_error = validate_input_actions(project_text)
+    if input_error is not None:
+        return fail(input_error)
+
+    for forbidden_path in FORBIDDEN_PLAYER_FILES:
+        if forbidden_path.exists():
+            return fail(
+                f"Player/gameplay content is outside the foundation scope: "
+                f"{forbidden_path.relative_to(ROOT)}"
+            )
+
+    for path in REQUIRED_PATHS:
+        if not path.is_file():
+            return fail(f"Required foundation file is missing: {path.relative_to(ROOT)}")
+
+    plugin_config = (ROOT / "addons/world_region_builder/plugin.cfg").read_text(
+        encoding="utf-8"
+    )
+    plugin_script = (ROOT / "addons/world_region_builder/plugin.gd").read_text(
+        encoding="utf-8"
+    )
+    if 'name="World Region Builder"' not in plugin_config:
+        return fail("World Region Builder plugin metadata is missing its name.")
+    for required_method in (
+        "_on_create_region_pressed",
+        "_on_open_world_pressed",
+        "_on_open_template_pressed",
+        "_on_validate_scene_pressed",
+    ):
+        if f"func {required_method}(" not in plugin_script:
+            return fail(f"World Region Builder is missing {required_method}().")
+
+    region_template = (
+        ROOT / "scenes/world/regions/region_template.tscn"
+    ).read_text(encoding="utf-8")
+    for node_name in (
+        "TerrainRoot",
+        "VegetationRoot",
+        "StructuresRoot",
+        "PropsRoot",
+        "EnvironmentEffectsRoot",
+    ):
+        if f'name="{node_name}"' not in region_template:
+            return fail(f"Region template is missing the {node_name} node.")
+
+    scene_files = list((ROOT / "scenes").rglob("*.tscn"))
+    for scene_file in scene_files:
+        scene_text = scene_file.read_text(encoding="utf-8")
+        for resource_path in re.findall(r'path="res://([^"]+)"', scene_text):
+            referenced_path = ROOT / resource_path
+            if not referenced_path.exists():
+                return fail(
+                    f"Missing scene resource {resource_path} referenced by "
+                    f"{scene_file.relative_to(ROOT)}"
+                )
+
+    language_error = validate_english_only()
+    if language_error is not None:
+        return fail(language_error)
+
+    print("Project structure validation passed.")
+    print(f"Main scene: {main_scene}")
+    print(f"Scenes checked: {len(scene_files)}")
+    print(f"Input actions checked: {len(REQUIRED_INPUT_ACTIONS)}")
+    print("World Region Builder plugin files are present and enabled.")
+    print("No player or gameplay code is present in the foundation.")
+    print("Text files are English-only.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

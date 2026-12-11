@@ -31,7 +31,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	if terrain.get_version() != "1.1.0":
+	if not terrain.get_version().begins_with("1.1.0"):
 		push_error("The region is not using Terrain3D 1.1.0.")
 		quit(1)
 		return

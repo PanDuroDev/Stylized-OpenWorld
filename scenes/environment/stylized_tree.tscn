@@ -1,0 +1,46 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="CylinderMesh" id="TrunkMesh"]
+top_radius = 0.13
+bottom_radius = 0.19
+height = 1.25
+radial_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="TrunkMaterial"]
+albedo_color = Color(0.32, 0.19, 0.1, 1)
+roughness = 1.0
+
+[sub_resource type="ConeMesh" id="LowerFoliageMesh"]
+bottom_radius = 0.95
+height = 1.8
+radial_segments = 7
+
+[sub_resource type="StandardMaterial3D" id="LowerFoliageMaterial"]
+albedo_color = Color(0.22, 0.43, 0.23, 1)
+roughness = 1.0
+
+[sub_resource type="ConeMesh" id="UpperFoliageMesh"]
+bottom_radius = 0.72
+height = 1.45
+radial_segments = 7
+
+[sub_resource type="StandardMaterial3D" id="UpperFoliageMaterial"]
+albedo_color = Color(0.31, 0.55, 0.28, 1)
+roughness = 1.0
+
+[node name="StylizedTree" type="Node3D"]
+
+[node name="Trunk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.62, 0)
+mesh = SubResource("TrunkMesh")
+surface_material_override/0 = SubResource("TrunkMaterial")
+
+[node name="LowerFoliage" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.85, 0)
+mesh = SubResource("LowerFoliageMesh")
+surface_material_override/0 = SubResource("LowerFoliageMaterial")
+
+[node name="UpperFoliage" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.65, 0)
+mesh = SubResource("UpperFoliageMesh")
+surface_material_override/0 = SubResource("UpperFoliageMaterial")

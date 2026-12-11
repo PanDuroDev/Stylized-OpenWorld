@@ -1,0 +1,83 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://scenes/environment/stylized_tree.tscn" id="2_tree"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.2, 0.42, 0.68, 1)
+sky_horizon_color = Color(0.72, 0.82, 0.86, 1)
+ground_bottom_color = Color(0.19, 0.25, 0.2, 1)
+ground_horizon_color = Color(0.58, 0.66, 0.55, 1)
+sun_angle_max = 18.0
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="WorldEnvironment"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 3
+ambient_light_color = Color(0.74, 0.82, 0.91, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="PlaneMesh" id="GroundMesh"]
+size = Vector2(100, 100)
+subdivide_width = 1
+subdivide_depth = 1
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+albedo_color = Color(0.29, 0.47, 0.29, 1)
+roughness = 1.0
+
+[sub_resource type="BoxShape3D" id="GroundCollision"]
+size = Vector3(100, 0.2, 100)
+
+[node name="World" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("WorldEnvironment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -32, 0)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="GroundMesh" type="MeshInstance3D" parent="Ground"]
+position = Vector3(0, -0.1, 0)
+mesh = SubResource("GroundMesh")
+surface_material_override/0 = SubResource("GroundMaterial")
+
+[node name="GroundCollision" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -0.1, 0)
+shape = SubResource("GroundCollision")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+position = Vector3(0, 0.02, 0)
+
+[node name="Tree01" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-6, 0, -7)
+
+[node name="Tree02" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-11, 0, -2)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[node name="Tree03" parent="." instance=ExtResource("2_tree")]
+position = Vector3(8, 0, -8)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[node name="Tree04" parent="." instance=ExtResource("2_tree")]
+position = Vector3(12, 0, -1)
+
+[node name="Tree05" parent="." instance=ExtResource("2_tree")]
+position = Vector3(-8, 0, 8)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[node name="Tree06" parent="." instance=ExtResource("2_tree")]
+position = Vector3(7, 0, 10)
+
+[node name="Tree07" parent="." instance=ExtResource("2_tree")]
+position = Vector3(15, 0, 7)
+scale = Vector3(1.25, 1.25, 1.25)

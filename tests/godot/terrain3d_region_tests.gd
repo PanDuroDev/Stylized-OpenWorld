@@ -1,5 +1,8 @@
 extends SceneTree
-## Opens the committed validation region and checks its actual Terrain3D data.
+## Opens the validation region and verifies saved Terrain3D maps and instancer data.
+
+
+const EXTENSION_PATH := "res://addons/terrain_3d/terrain.gdextension"
 
 
 func _initialize() -> void:
@@ -7,6 +10,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var extension_path := ProjectSettings.globalize_path(EXTENSION_PATH)
+	if not GDExtensionManager.is_extension_loaded(extension_path):
+		var load_status: int = GDExtensionManager.load_extension(extension_path)
+		if load_status != 0 and load_status != 2:
+			push_error("Could not load Terrain3D GDExtension. Load status: " + str(load_status))
+			quit(1)
+			return
+
 	var scene := ResourceLoader.load(
 		"res://scenes/world/regions/validation_meadow.tscn"
 	) as PackedScene
@@ -20,6 +31,13 @@ func _run() -> void:
 		push_error("The validation region root is not Node3D.")
 		quit(1)
 		return
+
+	var preview_camera := Camera3D.new()
+	preview_camera.name = "ValidationPreviewCamera"
+	preview_camera.position = Vector3(128.0, 150.0, 340.0)
+	preview_camera.rotation_degrees = Vector3(-23.0, 0.0, 0.0)
+	preview_camera.current = true
+	root.add_child(preview_camera)
 
 	root.add_child(region_root)
 	current_scene = region_root
@@ -68,9 +86,12 @@ func _run() -> void:
 		quit(1)
 		return
 
-	var vegetation_asset: Object = assets.call("get_mesh_asset", 0) as Object
-	if vegetation_asset == null or int(vegetation_asset.call("get_instance_count")) < 64:
-		push_error("The Terrain3D vegetation instancer did not load the expected instances.")
+	var saved_vegetation_instances := _count_saved_instances(data, 0)
+	if saved_vegetation_instances < 64:
+		push_error(
+			"The Terrain3D region did not reload the expected saved foliage transforms. "
+			+ "Found: " + str(saved_vegetation_instances)
+		)
 		quit(1)
 		return
 
@@ -96,6 +117,28 @@ func _run() -> void:
 		"PASS: Terrain3D region loaded. region_count=", region_count,
 		" height_span_m=", absf(height_range.y - height_range.x),
 		" texture_layers=", texture_count,
-		" vegetation_instances=", vegetation_asset.call("get_instance_count")
+		" saved_vegetation_transforms=", saved_vegetation_instances
 	)
 	quit(0)
+
+
+func _count_saved_instances(data: Object, mesh_id: int) -> int:
+	var active_regions: Array = data.call("get_regions_active")
+	var total_instances := 0
+	for region_variant in active_regions:
+		var terrain_region: Object = region_variant as Object
+		if terrain_region == null:
+			continue
+
+		var all_instances: Dictionary = terrain_region.get("instances")
+		if not all_instances.has(mesh_id):
+			continue
+
+		var cells: Dictionary = all_instances[mesh_id]
+		for cell_variant in cells.values():
+			var cell_data: Array = cell_variant
+			if cell_data.size() < 1:
+				continue
+			var transforms: Array = cell_data[0]
+			total_instances += transforms.size()
+	return total_instances

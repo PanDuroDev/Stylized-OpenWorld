@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -173,6 +175,21 @@ jobs:
               echo
               tail -n 100 "$IMPORT_LOG"
             } >> "$SUMMARY"
+          fi
+
+      - name: Commit generated validation region resources to the PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scenes/world/regions/validation_meadow.tscn resources/terrain/validation_meadow/
+          if git diff --cached --quiet; then
+            echo "Generated validation region resources are already committed."
+          else
+            git commit -m "Add generated Terrain3D validation region resources"
+            git push origin "HEAD:${{ github.head_ref }}"
           fi
 
       - name: Upload generated region resources for review

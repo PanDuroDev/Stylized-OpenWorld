@@ -1,28 +1,48 @@
 # Performance Baseline
 
-## Current Stage
+## Validation Setup
 
-No production terrain, vegetation, player, or gameplay systems are present yet. Performance decisions must be based on representative test scenes rather than assumptions about a future full world.
+The first representative terrain sample is intentionally small and is a content/technology validation target, not a performance target for the finished open world.
 
-## Initial Rules
+| Item | Recorded setup |
+|---|---|
+| Engine | Godot 4.8 stable |
+| Terrain extension | Terrain3D 1.1.0 stable |
+| Renderer setting | Forward+ (forward_plus) |
+| Project viewport | 1600 × 900 |
+| Terrain footprint | 256 m × 256 m |
+| Terrain region size | 256 vertices |
+| Vertex spacing | 1 m |
+| Terrain texture layers | 2 procedural placeholder layers |
+| Vegetation test | 1 generated mesh-card asset; 81 intended transforms |
+| Structure/prop test | 1 simple scale marker |
+| Terrain storage | One region data directory under resources/terrain/validation_meadow/data/ |
 
-- Keep the first Terrain3D test region small.
-- Verify the selected renderer and graphics driver before tuning quality.
-- Test the Terrain3D region count and LOD distances with a small number of materials.
-- Add vegetation gradually and measure instance counts, shadow cost, and frame time.
-- Use MultiMesh or the Terrain3D foliage instancer for repeated vegetation.
-- Avoid high-resolution textures until the full material pipeline has been tested.
-- Keep imported source assets separate from optimized runtime assets.
+The generator prints the actual loaded region count, height range, and created transform count. The headless region test independently checks persisted region data, elevation variation, two texture assets, and the loaded instancer count. Use the CI log as the recorded source for those values rather than copying estimates into this document.
+
+## Measurements Not Yet Available
+
+The automated validation uses a headless Linux CI runner. It validates loading, resource integrity, scene startup, and the Terrain3D native extension; it does **not** provide representative desktop GPU profiling.
+
+The following are intentionally unreported until measured in the Godot desktop editor on the target machine:
+
+- Average/worst-case frame time and FPS.
+- CPU and GPU frame time.
+- System RAM and VRAM use.
+- GPU model, driver, and actual rendering resolution during visual inspection.
+- Terrain rendering cost and vegetation shadow cost under a moving camera.
+
+Do not infer these values from headless CI or invent benchmark numbers. Record the machine, driver, renderer, viewport, camera position, warm-up period, capture duration, and profiler source when these measurements are collected.
 
 ## Profiling Gate Before World Expansion
 
-Before expanding a region, record:
+Before increasing the region size or adding production vegetation, record:
 
-- Average and worst-case frame time.
-- GPU and CPU frame time where available.
+- Average and worst-case frame time, plus CPU/GPU timing where available.
 - System RAM and VRAM usage.
 - Number of visible terrain regions.
 - Visible foliage and prop instance counts.
-- Texture memory and active material count.
+- Texture memory, active material count, and shadow settings.
+- Import time and scene load time.
 
-Do not implement region streaming or aggressive quality tiers until these measurements demonstrate a need.
+Do not implement region streaming, world partitioning, or aggressive quality tiers until representative multi-region measurements demonstrate a need.

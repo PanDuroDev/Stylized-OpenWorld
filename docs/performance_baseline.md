@@ -20,9 +20,37 @@ The first representative terrain sample is intentionally small and is a content/
 
 The generator prints the actual loaded region count, height range, and created transform count. The headless region test independently checks persisted region data, elevation variation, two texture assets, and the loaded instancer count. Use the CI log as the recorded source for those values rather than copying estimates into this document.
 
+## Procedural generation measurement (2026-12-11)
+
+Measured by the dedicated GitHub Actions job on an Ubuntu 24.04 headless runner using Godot 4.8 stable and Terrain3D 1.1.0. The measurement is for one deterministic 256 × 256 sample at 1 m vertex spacing; it is not a desktop rendering benchmark.
+
+| Metric | Observed result |
+|---|---:|
+| Generator elapsed wall time | 1.16 s |
+| Generator process peak resident memory | 155,452 kB (about 151.8 MiB) |
+| User CPU time | 1.12 s |
+| System CPU time | 0.02 s |
+| Generated height range | -4.8311 m to +5.4575 m |
+| Total generated relief | 10.2886 m |
+| Generated-grid p95 slope | 11.3759° |
+| Generated-grid samples at or below 15° | 97.875% |
+| Near-flat designated core coverage | 26.288% (17,228 m²) |
+| Near-flat core maximum / p95 slope | 1.452° / 0.600° |
+| Semi-flat designated core coverage | 13.197% |
+| Semi-flat connected components | 2 |
+| Largest semi-flat component | 4,351 m² (6.639% of region) |
+| Semi-flat core maximum / p95 slope | 3.811° / 3.000° |
+| Combined designated flat + semi-flat coverage | 39.485% |
+| Isolated pit / peak detector count | 0 / 0 |
+| Maximum neighboring height-sample delta | 0.7844 m |
+
+The persisted Terrain3D resource reload test independently measured 10.2886 m height span, 10.9443° p95 slope on its own coarser sample grid, 98.231% samples at or below 15°, two texture layers, one loaded Terrain3D region, and 81 saved vegetation transforms. The generator and persisted-region p95 slope numbers use different sampling grids and must not be treated as contradictory.
+
+These CPU time and memory values are specific to the hosted CI runner and this generation script. They do not predict performance on the target desktop or for larger/multiple regions.
+
 ## Measurements Not Yet Available
 
-The automated validation uses a headless Linux CI runner. It validates loading, resource integrity, scene startup, and the Terrain3D native extension; it does **not** provide representative desktop GPU profiling.
+Automated validation uses a headless Linux CI runner. It measures procedural generation CPU time and peak process memory as recorded above, and validates resource loading, scene startup, and the Terrain3D native extension; it does **not** provide representative desktop GPU profiling.
 
 The following are intentionally unreported until measured in the Godot desktop editor on the target machine:
 

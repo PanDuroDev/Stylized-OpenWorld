@@ -68,12 +68,21 @@ func _run() -> void:
 	if not _save_slope_preview(generated, OUTPUT_DIR.path_join("validation_meadow_slope.png")):
 		quit(1)
 		return
+	if not _save_landform_preview(generated, OUTPUT_DIR.path_join("validation_meadow_landforms.png")):
+		quit(1)
+		return
 
 	print(
 		"HEIGHTFIELD_DIAGNOSTICS before_relief_m=", absf(before_range.y - before_range.x),
 		" after_relief_m=", metrics["total_relief_m"],
 		" slope_p95_degrees=", metrics["slope_p95_degrees"],
-		" gentle_fraction=", metrics["fraction_slope_at_most_15_degrees"]
+		" gentle_fraction=", metrics["fraction_slope_at_most_15_degrees"],
+		" designed_flat_coverage=", metrics["flat_area_coverage_ratio"],
+		" designed_semi_flat_coverage=", metrics["semi_flat_area_coverage_ratio"],
+		" designed_combined_coverage=", metrics["designed_flat_semi_coverage_ratio"],
+		" largest_flat_component=", metrics["flat_area_largest_component_fraction"],
+		" flat_p95_slope_degrees=", metrics["flat_area_p95_slope_degrees"],
+		" semi_flat_p95_slope_degrees=", metrics["semi_flat_area_p95_slope_degrees"]
 	)
 	quit(0)
 
@@ -111,5 +120,26 @@ func _save_slope_preview(generated: Dictionary, output_path: String) -> bool:
 	var save_error := output.save_png(ProjectSettings.globalize_path(output_path))
 	if save_error != OK:
 		push_error("Could not save slope diagnostic: " + output_path)
+		return false
+	return true
+
+
+
+func _save_landform_preview(generated: Dictionary, output_path: String) -> bool:
+	var flat_mask: PackedByteArray = generated["flat_area_mask"]
+	var semi_mask: PackedByteArray = generated["semi_flat_area_mask"]
+	var width := int(generated["width"])
+	var height := int(generated["height"])
+	var output := Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
+	for index in range(flat_mask.size()):
+		var color := Color(0.12, 0.14, 0.16, 1.0)
+		if semi_mask[index] != 0:
+			color = Color(0.20, 0.48, 0.88, 1.0)
+		if flat_mask[index] != 0:
+			color = Color(0.26, 0.72, 0.36, 1.0)
+		output.set_pixel(index % width, int(index / width), color)
+	var save_error := output.save_png(ProjectSettings.globalize_path(output_path))
+	if save_error != OK:
+		push_error("Could not save landform coverage diagnostic: " + output_path)
 		return false
 	return true

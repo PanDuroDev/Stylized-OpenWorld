@@ -10,6 +10,7 @@ func _initialize() -> void:
 	_test_determinism_and_seed_variation()
 	_test_numeric_health_and_relief()
 	_test_slope_distribution_and_local_extrema()
+	_test_flat_and_semi_flat_composition()
 	_test_world_space_border_continuity()
 	print(
 		"Procedural Terrain Generator tests: %d assertions, %d failures."
@@ -82,6 +83,35 @@ func _test_slope_distribution_and_local_extrema() -> void:
 		"Unintended isolated peaks should be rare. Found %d." % int(metrics["isolated_peak_count"]))
 	_expect(float(metrics["max_neighbor_delta_m"]) <= 1.25,
 		"Neighboring samples should not form abrupt height jumps.")
+
+
+func _test_flat_and_semi_flat_composition() -> void:
+	var result: Dictionary = Core.generate(Core.default_settings())
+	var metrics: Dictionary = result["metrics"]
+	var flat_coverage := float(metrics["flat_area_coverage_ratio"])
+	var semi_coverage := float(metrics["semi_flat_area_coverage_ratio"])
+	var combined_coverage := float(metrics["designed_flat_semi_coverage_ratio"])
+	_expect(flat_coverage >= 0.20 and flat_coverage <= 0.30,
+		"One broad connected near-flat plain should cover 20-30 percent. Got %.1f%%." % (flat_coverage * 100.0))
+	_expect(semi_coverage >= 0.08 and semi_coverage <= 0.18,
+		"Additional semi-flat areas should cover at least 8 percent. Got %.1f%%." % (semi_coverage * 100.0))
+	_expect(combined_coverage >= 0.30 and combined_coverage <= 0.45,
+		"Designed flat and semi-flat areas should cover 30-45 percent. Got %.1f%%." % (combined_coverage * 100.0))
+	_expect(float(metrics["flat_area_largest_component_fraction"]) >= 0.20,
+		"The main near-flat plain must be one connected component of at least 20 percent of the region.")
+	_expect(float(metrics["semi_flat_area_largest_component_fraction"]) >= 0.04,
+		"At least one semi-flat area must remain a spacious connected component.")
+	_expect(float(metrics["flat_area_max_slope_degrees"]) <= 2.0,
+		"The designated near-flat plain must remain within its 2-degree slope tolerance.")
+	_expect(float(metrics["semi_flat_area_p95_slope_degrees"]) >= 2.0
+		and float(metrics["semi_flat_area_p95_slope_degrees"]) <= 5.0,
+		"The designated semi-flat areas must remain within the 2-5 degree target range.")
+	_expect(float(metrics["semi_flat_area_max_slope_degrees"]) <= 5.0,
+		"The maximum slope inside designated semi-flat cores must not exceed 5 degrees.")
+	_expect(int(metrics["flat_area_component_count"]) >= 1,
+		"The near-flat area component detector must report the main plain.")
+	_expect(int(metrics["semi_flat_area_component_count"]) >= 1,
+		"The semi-flat area component detector must report its open areas.")
 
 
 func _test_world_space_border_continuity() -> void:

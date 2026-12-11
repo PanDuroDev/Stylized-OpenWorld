@@ -55,6 +55,43 @@ def main() -> int:
     if "--replace-existing" not in generator:
         return fail("The validation-region script lacks explicit safe-replacement handling.")
 
+    core = (ROOT / "addons/procedural_terrain_generator/procedural_terrain_generator_core.gd").read_text(
+        encoding="utf-8"
+    )
+    required_core_features = (
+        '"flat_area_coverage"',
+        '"semi_flat_area_coverage"',
+        '"flat_area_count"',
+        '"semi_flat_area_count"',
+        '"minimum_area_radius_m"',
+        '"area_transition_width_m"',
+        '"flat_area_largest_component_fraction"',
+        '"semi_flat_area_p95_slope_degrees"',
+        "static func _component_summary(",
+    )
+    missing_features = [feature for feature in required_core_features if feature not in core]
+    if missing_features:
+        return fail("The generator is missing explicit landform controls or metrics: " + ", ".join(missing_features))
+
+    test_source = (ROOT / "tests/godot/procedural_terrain_generator_tests.gd").read_text(
+        encoding="utf-8"
+    )
+    required_assertions = (
+        "flat_area_largest_component_fraction",
+        "designed_flat_semi_coverage_ratio",
+        "flat_area_max_slope_degrees",
+        "semi_flat_area_max_slope_degrees",
+    )
+    missing_assertions = [name for name in required_assertions if name not in test_source]
+    if missing_assertions:
+        return fail("The numerical test suite is missing landform assertions: " + ", ".join(missing_assertions))
+
+    visual_test = (ROOT / "tests/godot/procedural_terrain_visual_diagnostics.gd").read_text(
+        encoding="utf-8"
+    )
+    if "_save_landform_preview" not in visual_test or "validation_meadow_landforms.png" not in visual_test:
+        return fail("The visual diagnostics do not export the top-down landform coverage map.")
+
     scene = (ROOT / "scenes/world/regions/validation_meadow.tscn").read_text(
         encoding="utf-8"
     )

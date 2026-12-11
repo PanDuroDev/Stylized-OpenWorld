@@ -16,6 +16,21 @@ var _valley: SpinBox
 var _erosion: SpinBox
 var _origin_x: SpinBox
 var _origin_z: SpinBox
+var _flat_coverage: SpinBox
+var _semi_coverage: SpinBox
+var _flat_count: SpinBox
+var _semi_count: SpinBox
+var _minimum_area_radius: SpinBox
+var _area_transition: SpinBox
+var _area_blend: SpinBox
+var _flat_slope: SpinBox
+var _semi_slope: SpinBox
+var _flat_elevation: SpinBox
+var _semi_elevation: SpinBox
+var _flat_placement_x: SpinBox
+var _flat_placement_z: SpinBox
+var _semi_placement_x: SpinBox
+var _semi_placement_z: SpinBox
 var _region_id: LineEdit
 var _status: Label
 var _last_preview: Dictionary = {}
@@ -41,6 +56,22 @@ func _ready() -> void:
 	_erosion = _add_spin("Slope relaxation", 0.0, 1.0, 0.05, 0.9)
 	_origin_x = _add_spin("World origin X (m)", -4096.0, 4096.0, 1.0, 0.0)
 	_origin_z = _add_spin("World origin Z (m)", -4096.0, 4096.0, 1.0, 0.0)
+	add_child(_make_heading("Flat and Semi-flat Landform Composition"))
+	_flat_coverage = _add_spin("Near-flat target coverage (%)", 20.0, 40.0, 1.0, 26.0)
+	_semi_coverage = _add_spin("Semi-flat target coverage (%)", 5.0, 25.0, 1.0, 14.0)
+	_flat_count = _add_spin("Near-flat area count", 1.0, 6.0, 1.0, 1.0)
+	_semi_count = _add_spin("Semi-flat area count", 1.0, 6.0, 1.0, 2.0)
+	_minimum_area_radius = _add_spin("Minimum area radius (m)", 12.0, 96.0, 1.0, 32.0)
+	_area_transition = _add_spin("Area edge transition width (m)", 4.0, 64.0, 1.0, 18.0)
+	_area_blend = _add_spin("Area blend strength", 0.5, 2.0, 0.05, 1.0)
+	_flat_slope = _add_spin("Near-flat target slope (max 2°)", 0.0, 2.0, 0.1, 0.6)
+	_semi_slope = _add_spin("Semi-flat target slope (2–5°)", 2.0, 5.0, 0.1, 3.0)
+	_flat_elevation = _add_spin("Near-flat elevation preference (-1 to +1)", -1.0, 1.0, 0.05, 0.0)
+	_semi_elevation = _add_spin("Semi-flat elevation preference (-1 to +1)", -1.0, 1.0, 0.05, -0.15)
+	_flat_placement_x = _add_spin("Near-flat placement X (%)", 8.0, 92.0, 1.0, 44.0)
+	_flat_placement_z = _add_spin("Near-flat placement Z (%)", 8.0, 92.0, 1.0, 50.0)
+	_semi_placement_x = _add_spin("Semi-flat placement X (%)", 8.0, 92.0, 1.0, 78.0)
+	_semi_placement_z = _add_spin("Semi-flat placement Z (%)", 8.0, 92.0, 1.0, 50.0)
 	_region_id = LineEdit.new()
 	_region_id.placeholder_text = "region_id"
 	_region_id.text = "new_meadow"
@@ -107,6 +138,21 @@ func _settings() -> Dictionary:
 	settings["erosion_strength"] = _erosion.value
 	settings["origin_x"] = _origin_x.value
 	settings["origin_z"] = _origin_z.value
+	settings["flat_area_coverage"] = _flat_coverage.value / 100.0
+	settings["semi_flat_area_coverage"] = _semi_coverage.value / 100.0
+	settings["flat_area_count"] = int(_flat_count.value)
+	settings["semi_flat_area_count"] = int(_semi_count.value)
+	settings["minimum_area_radius_m"] = _minimum_area_radius.value
+	settings["area_transition_width_m"] = _area_transition.value
+	settings["area_blend_strength"] = _area_blend.value
+	settings["flat_slope_degrees"] = _flat_slope.value
+	settings["semi_flat_slope_degrees"] = _semi_slope.value
+	settings["flat_elevation_preference"] = _flat_elevation.value
+	settings["semi_flat_elevation_preference"] = _semi_elevation.value
+	settings["flat_placement_x"] = _flat_placement_x.value / 100.0
+	settings["flat_placement_z"] = _flat_placement_z.value / 100.0
+	settings["semi_flat_placement_x"] = _semi_placement_x.value / 100.0
+	settings["semi_flat_placement_z"] = _semi_placement_z.value / 100.0
 	return settings
 
 
@@ -115,11 +161,14 @@ func _preview() -> void:
 	_last_preview = Core.generate(_preview_settings)
 	var metrics: Dictionary = _last_preview["metrics"]
 	_status.text = (
-		"Preview: %.2f m relief | p95 slope %.1f° | %.1f%% at <=15° | %d pits / %d peaks"
+		"Preview: %.2f m relief | p95 %.1f° | <=15° %.1f%% | flat %.1f%% | semi-flat %.1f%% | largest plain %.1f%% | %d pits / %d peaks"
 		% [
 			metrics["total_relief_m"],
 			metrics["slope_p95_degrees"],
 			float(metrics["fraction_slope_at_most_15_degrees"]) * 100.0,
+			float(metrics["flat_area_coverage_ratio"]) * 100.0,
+			float(metrics["semi_flat_area_coverage_ratio"]) * 100.0,
+			float(metrics["flat_area_largest_component_fraction"]) * 100.0,
 			metrics["isolated_pit_count"],
 			metrics["isolated_peak_count"],
 		]

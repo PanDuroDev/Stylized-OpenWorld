@@ -11,7 +11,7 @@ This repository is currently focused on the **technical and world-authoring foun
 - Godot 4.8 with named, preconfigured input actions and the built-in Jolt Physics backend.
 - A world root with shared sky, sunlight, preview camera, and a region container.
 - A reusable World Region Builder template and editor dock.
-- Terrain3D 1.1.0 stable as the primary editable terrain and terrain-foliage workflow.
+- Terrain3D 1.1.0 stable as the primary editable terrain and terrain-foliage workflow, supported by an in-house deterministic Procedural Terrain Generator editor add-on with explicit broad plain and semi-flat landform controls.
 - One 256 m × 256 m Terrain3D validation meadow with saved height/control data, two procedural texture layers, and a small foliage-instancing sample.
 - A documented region naming, coordinate, boundary, and resource-storage convention.
 - Optional ProtonScatter setup support; it is not enabled as a project dependency.

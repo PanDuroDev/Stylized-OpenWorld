@@ -23,7 +23,9 @@ The suites cover:
 - World Region Builder naming, destination collisions, template validity, and Regions-container validation.
 - Terrain3D native class registration, instantiation, and reported 1.1.0 version.
 - The committed validation region's persisted Terrain3D data, controlled 8–12 m relief, p95/gentle-slope limits, two texture layers, and loaded foliage-instancer records.
-- Procedural generator determinism, seed variation, finite samples, relief/slope distribution, local extrema, adjacent-region border consistency, and before/after heightfield plus slope-map diagnostics.
+- Procedural generator determinism, seed variation, finite samples, controlled relief and slopes, near-flat/semi-flat coverage, largest connected landform components, per-area maximum/p95 slopes, local extrema, adjacent-region border consistency, and before/after heightfield plus slope/landform-map diagnostics.
+
+The procedural visual diagnostics write heightfield-before/after, slope, and top-down landform-classification PNGs to `artifacts/`. Green identifies the near-flat plain, blue the semi-flat areas, and dark pixels the surrounding terrain.
 
 The Terrain3D checks require the locally installed native add-on:
 

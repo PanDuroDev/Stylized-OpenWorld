@@ -1,21 +1,21 @@
 # Asset Licenses
 
-يسجل هذا الملف الأصول الخارجية التي تدخل المشروع، لتسهيل مراجعة حقوق الاستخدام والتوزيع.
+This file tracks all third-party assets included in the project to make usage and distribution requirements easy to review.
 
-## الأصول الخارجية المستوردة
+## Imported Third-Party Assets
 
-لا توجد أصول خارجية مستوردة حتى الآن. المشاهد الأولية تستخدم مجسمات هندسية ومواد مدمجة داخل ملفات Godot.
+No third-party assets have been imported yet. The initial scenes use primitive meshes and materials defined directly in Godot scene files.
 
-## قالب إضافة أصل
+## Asset Record Template
 
-لكل أصل جديد، أضف سجلًا يتضمن:
+Add one record for each imported asset or pack:
 
-- **Name:** اسم الأصل أو الحزمة.
-- **Creator:** اسم المؤلف أو الجهة.
-- **Source:** الرابط المباشر إلى صفحة الأصل.
-- **License:** اسم الترخيص ورابط نصه.
-- **Attribution:** نص النسب المطلوب، أو `Not required`.
-- **Files:** الملفات التي تم استيرادها إلى المشروع.
-- **Notes:** أي قيود أو شروط إضافية.
+- **Name:** Asset or pack name.
+- **Creator:** Author or organization.
+- **Source:** Direct URL to the asset page.
+- **License:** License name and a link to its full text.
+- **Attribution:** Required attribution text, or `Not required`.
+- **Files:** Files imported into the project.
+- **Notes:** Additional restrictions or requirements.
 
-لا تضف أصلًا إلى المشروع قبل التحقق من ترخيصه المحدد.
+Do not add an asset to the project until its specific license has been verified.

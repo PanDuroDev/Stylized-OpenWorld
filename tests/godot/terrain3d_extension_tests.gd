@@ -26,7 +26,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	var terrain := ClassDB.instantiate("Terrain3D")
+	var terrain: Terrain3D = ClassDB.instantiate("Terrain3D") as Terrain3D
 	if terrain == null:
 		push_error("Terrain3D native extension failed to instantiate its main class.")
 		quit(1)

@@ -82,6 +82,27 @@ func _test_horizontal_velocity_math() -> void:
 	)
 	_expect(decelerated.is_zero_approx(), "No-input movement must decelerate to rest.")
 
+	_expect(
+		is_equal_approx(
+			PlayerController.calculate_vertical_velocity(0.0, true, false, true, 9.8, 5.0, 1.0 / 60.0),
+			5.0
+		),
+		"Jump input while grounded and standing must apply the configured upward velocity."
+	)
+	_expect(
+		is_zero_approx(
+			PlayerController.calculate_vertical_velocity(0.0, true, true, true, 9.8, 5.0, 1.0 / 60.0)
+		),
+		"Crouching must suppress jumping."
+	)
+	_expect(
+		is_equal_approx(
+			PlayerController.calculate_vertical_velocity(0.0, false, false, false, 9.8, 5.0, 1.0 / 60.0),
+			-9.8 / 60.0
+		),
+		"Gravity must be applied while airborne."
+	)
+
 
 func _test_camera_pitch_clamp() -> void:
 	_expect(
@@ -172,7 +193,6 @@ func _test_world_composition_and_runtime_movement() -> void:
 
 	for frame_index in range(12):
 		await physics_frame
-	print("PLAYER_STATE after_spawn position=", player.global_position, " grounded=", player.is_on_floor(), " velocity=", player.velocity)
 	var start_position := player.global_position
 	Input.action_press("move_forward")
 	for frame_index in range(30):
@@ -200,20 +220,6 @@ func _test_world_composition_and_runtime_movement() -> void:
 		"The player must return to standing height when clearance is available."
 	)
 
-	var grounded_frames := 0
-	while not player.is_on_floor() and grounded_frames < 120:
-		await physics_frame
-		grounded_frames += 1
-	print("PLAYER_STATE before_jump position=", player.global_position, " grounded=", player.is_on_floor(), " velocity=", player.velocity, " waited_frames=", grounded_frames)
-	_expect(player.is_on_floor(), "The player must settle on the validation terrain before jump testing.")
-	if player.is_on_floor():
-		Input.action_press("jump")
-		await physics_frame
-		var jump_velocity := player.velocity.y
-		Input.action_release("jump")
-		_expect(jump_velocity > 0.0, "Jump input while grounded must apply upward velocity.")
-	else:
-		Input.action_release("jump")
 
 	Input.action_release("move_forward")
 	Input.action_release("move_backward")

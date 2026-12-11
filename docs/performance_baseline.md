@@ -20,9 +20,15 @@ The first representative terrain sample is intentionally small and is a content/
 
 The generator prints the actual loaded region count, height range, and created transform count. The headless region test independently checks persisted region data, elevation variation, two texture assets, and the loaded instancer count. Use the CI log as the recorded source for those values rather than copying estimates into this document.
 
+## Player Prototype
+
+The player uses a single CharacterBody3D and one SpringArm3D camera rig. The placeholder capsule, camera collision shape, and current movement configuration are intentionally small. This milestone adds no production character assets, animation system, or additional runtime framework.
+
+The baseline movement values are stored in resources/player/default_player_movement.tres and documented in player_controller.md. These values are initial tuning defaults, not measured performance or final gameplay balance.
+
 ## Measurements Not Yet Available
 
-The automated validation uses a headless Linux CI runner. It validates loading, resource integrity, scene startup, and the Terrain3D native extension; it does **not** provide representative desktop GPU profiling.
+The automated validation uses a headless Linux CI runner. It validates loading, resource integrity, scene startup, and deterministic controller logic; it does **not** provide representative desktop GPU profiling or replace manual interactive gameplay verification.
 
 The following are intentionally unreported until measured in the Godot desktop editor on the target machine:
 
@@ -30,7 +36,8 @@ The following are intentionally unreported until measured in the Godot desktop e
 - CPU and GPU frame time.
 - System RAM and VRAM use.
 - GPU model, driver, and actual rendering resolution during visual inspection.
-- Terrain rendering cost and vegetation shadow cost under a moving camera.
+- Terrain rendering/collision cost and vegetation shadow cost under a moving camera.
+- Interactive movement feel, jump clearance, crouch clearance, and camera collision in the desktop runtime.
 
 Do not infer these values from headless CI or invent benchmark numbers. Record the machine, driver, renderer, viewport, camera position, warm-up period, capture duration, and profiler source when these measurements are collected.
 

@@ -4,18 +4,20 @@ A stylized 3D open-world project built with Godot 4.8.
 
 ## Project Scope
 
-This repository is currently focused on the **technical and world-authoring foundation**. It intentionally does not contain a player character, character controller, gameplay loop, quests, combat, or a completed game world.
+The repository now contains the initial world-authoring foundation and a baseline third-person player prototype. It is still a technical validation project, not a finished game or production-ready open world.
 
 ## Current Foundation
 
 - Godot 4.8 with named, preconfigured input actions and the built-in Jolt Physics backend.
-- A world root with shared sky, sunlight, preview camera, and a region container.
+- A world root with shared sky, sunlight, a region container, and a separate Actors container.
 - A reusable World Region Builder template and editor dock.
 - Terrain3D 1.1.0 stable as the primary editable terrain and terrain-foliage workflow.
 - One 256 m × 256 m Terrain3D validation meadow with saved height/control data, two procedural texture layers, and a small foliage-instancing sample.
-- A documented region naming, coordinate, boundary, and resource-storage convention.
+- A replaceable CharacterBody3D player scene with typed walking, gravity, jumping, sprinting, and crouching behavior.
+- A separate third-person follow/orbit camera rig with spring-arm collision, zoom, reset, and explicit mouse capture/release behavior.
+- A documented region authoring convention and player controller/camera guide.
 - Optional ProtonScatter setup support; it is not enabled as a project dependency.
-- Python behavior tests, Godot headless tests, and GitHub Actions checks for the native terrain extension, region resources, editor-plugin import, and project startup.
+- Python behavior tests, Godot headless tests, and GitHub Actions checks for the terrain extension, project resources, player scene, and project startup.
 
 Third-party editor add-ons and their platform-specific native binaries are downloaded locally and are intentionally not committed.
 
@@ -34,6 +36,7 @@ Third-party editor add-ons and their platform-specific native binaries are downl
 
 3. Open the project in Godot 4.8. The World Region Builder and Terrain3D editor plugins are enabled in the project settings.
 4. Confirm both plugins load in Project > Project Settings > Plugins and inspect scenes/world/regions/validation_meadow.tscn.
+5. Run the main scene to inspect the player prototype.
 
 ProtonScatter is optional. Install it separately only for evaluation:
 
@@ -48,6 +51,10 @@ The setup script verifies the pinned Terrain3D archive digest, rejects unsafe ZI
 Use the **World Region Builder** dock to create scenes from scenes/world/regions/region_template.tscn. The first concrete region is validation_meadow.
 
 Read docs/world_regions.md before adding another region. It defines naming, dimensions, origin, axes, boundaries, storage, and template-root responsibilities. docs/architecture.md documents the wider scene boundaries.
+
+## Player Prototype
+
+Read docs/player_controller.md for the controller/camera boundaries, tuning resource, controls, and manual verification checklist. The placeholder capsule is intentionally replaceable and is not a final character asset.
 
 ## Regenerating the Validation Region
 
@@ -74,26 +81,30 @@ Run the Godot headless suites:
     godot --headless --path . --script res://tests/godot/region_builder_tests.gd
     godot --headless --path . --script res://tests/godot/terrain3d_extension_tests.gd
     godot --headless --path . --script res://tests/godot/terrain3d_region_tests.gd
+    godot --headless --path . --script res://tests/godot/player_controller_tests.gd
 
-GitHub Actions also imports both enabled editor plugins, starts the main scene, and evaluates the optional ProtonScatter add-on separately. The desktop-editor checklist remains in tests/README.md.
+GitHub Actions also imports both enabled editor plugins and starts the main scene. Headless simulation and desktop interactive verification are reported separately; see tests/README.md and docs/player_controller.md.
 
 ## Repository Layout
 
 - scenes/world/: world root and region scenes/templates.
+- scenes/player/: replaceable player scene.
+- scripts/player/: movement controller, movement configuration resource script, and camera rig.
 - resources/terrain/: region-specific Terrain3D data, materials, and assets.
+- resources/player/: default movement tuning resource.
 - assets/: imported game art, models, textures, and audio.
 - addons/world_region_builder/: in-house editor tooling.
 - addons/: locally installed third-party editor add-ons.
 - tools/: setup, generation, and validation utilities.
 - tests/: Python and Godot headless tests plus manual verification steps.
-- docs/: architecture, region authoring, input, add-on, asset, and roadmap documentation.
+- docs/: architecture, region authoring, input, player, add-on, asset, and roadmap guidance.
 - ASSET_LICENSES.md: third-party licenses and original placeholder asset notes.
 - AGENTS.md: project rules for contributors and coding agents.
 
 ## Development Rules
 
 - Keep repository content, comments, and pull request text in English.
-- Do not add a player or gameplay systems during the foundation stage.
+- Keep the player prototype limited to the requirements of ISSUE #4.
 - Never commit directly to main; use focused branches and pull requests.
 - Verify third-party licenses and engine compatibility before adding dependencies.
 - Keep generated import caches and downloaded binary add-ons out of Git.

@@ -2,22 +2,23 @@
 
 ## Current Scope
 
-The project is in a pre-player foundation stage. It contains no player character, controller, gameplay loop, quest system, or combat system. The current world is an authoring and rendering baseline, not a finished playable level.
+The project contains a small Terrain3D authoring validation region and the first replaceable player prototype. This is a technical foundation, not a finished playable level or production open world.
 
-The first representative region is scenes/world/regions/validation_meadow.tscn. It is a 256 m × 256 m Terrain3D validation scene, not a production biome or completed open world.
+The first representative region is scenes/world/regions/validation_meadow.tscn. It is a 256 m × 256 m Terrain3D validation scene, not a production biome or completed world.
 
 ## Scene Structure
 
 ### World Root
 
-scenes/world/world.tscn is the project entry scene. It owns only world-wide presentation and organization:
+scenes/world/world.tscn is the project entry scene. It owns world-wide presentation and high-level composition:
 
 - Shared sky and ambient environment.
 - Directional sunlight.
-- Static preview camera framing the initial validation region.
-- The Regions container and instances of authored region scenes.
+- A preview camera for editor/authoring inspection; the runtime player camera becomes current when the player scene enters the tree.
+- The Regions container, which instances authored region scenes.
+- The Actors container, which owns spawn markers and actor instances.
 
-It does not own regional terrain data, props, vegetation, or gameplay logic.
+The world root does not own regional terrain data, props, vegetation, or player movement logic.
 
 ### World Region Template
 
@@ -44,13 +45,28 @@ validation_meadow is the initial Terrain3D authoring proof:
 
 Terrain map data, the asset list, the material, and source textures are stored under resources/terrain/validation_meadow/; see world_regions.md for the full authoring convention.
 
+## Player and Camera
+
+The world Actors container keeps gameplay actors separate from region authoring. PlayerSpawnPoint is a Marker3D placed over the validation region. The player controller queries the Terrain3D data height at that world position before placing the body, so the spawn elevation is not a copied or guessed constant.
+
+The player is a dedicated CharacterBody3D scene at scenes/player/player.tscn:
+
+- CollisionShape3D and a simple capsule placeholder define a replaceable visual/collision baseline.
+- scripts/player/player_controller.gd owns movement, gravity, jumping, crouching, floor behavior, and movement-facing direction.
+- resources/player/default_player_movement.tres stores tuning values separately from movement logic.
+- CameraRig is a separate scene component with its own typed script. It follows the player, orbits independently, and uses SpringArm3D for camera collision.
+- The camera rig is top-level so its world-space smoothing does not inherit the player's visual rotation. It explicitly excludes the player body from its collision query.
+
+The controller and camera communicate through a narrow movement-basis method. Camera input and collision behavior do not live in the movement controller.
+
 ## Input Map
 
-Named input actions are defined in project.godot before gameplay scripts exist. See input_map.md. Future systems should depend on action names, not physical keys.
+Named input actions are defined in project.godot. See input_map.md and player_controller.md. Gameplay scripts must depend on action names, not physical keys.
 
 ## Project Directories
 
 - scenes/: reusable scenes and world composition.
+- scripts/: typed gameplay and reusable runtime scripts.
 - resources/: reusable and region-specific resources.
 - assets/: imported art, models, textures, and audio.
 - addons/world_region_builder/: project-built editor tooling.
@@ -62,10 +78,10 @@ Named input actions are defined in project.godot before gameplay scripts exist. 
 ## Dependency Boundaries
 
 - World Region Builder owns region-scene creation from the shared template and basic structural validation.
-- Terrain3D owns editable terrain, terrain material layers, terrain data storage, and terrain foliage instancing.
+- Terrain3D owns editable terrain, terrain material layers, terrain data storage, terrain foliage instancing, and its configured collision generation.
 - ProtonScatter is optional for general packed-scene placement. It must not duplicate Terrain3D's foliage workflow without a demonstrated need.
 - Godot's built-in Jolt Physics is the selected 3D physics backend.
-- No external runtime framework is introduced until a real requirement justifies it.
+- The player uses Godot's built-in CharacterBody3D and SpringArm3D. No external controller or camera framework is introduced.
 
 ## Future Region Alignment and Streaming
 
@@ -79,4 +95,4 @@ Profile multiple representative regions first. Add streaming only when memory, s
 - Use typed GDScript for new project scripts.
 - Keep scene responsibilities narrow and avoid monolithic world scenes.
 - Keep third-party dependencies pinned and documented.
-- Do not introduce player or gameplay systems before the foundation phase is complete.
+- Keep the initial player implementation within ISSUE #4; defer unrelated gameplay systems.

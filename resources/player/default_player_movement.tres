@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PlayerMovementConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_movement_config.gd" id="1_config"]
+
+[resource]
+script = ExtResource("1_config")
+walk_speed = 4.5
+sprint_speed = 7.0
+crouch_speed = 2.2
+acceleration = 18.0
+deceleration = 24.0
+rotation_speed = 12.0
+jump_velocity = 5.0
+gravity = 9.8
+standing_height = 1.8
+crouching_height = 1.15
+crouch_transition_speed = 8.0
+maximum_slope_degrees = 48.0
+floor_snap_length = 0.35
+spawn_clearance = 0.08
+stand_clearance = 0.04

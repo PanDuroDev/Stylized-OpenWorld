@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the pre-player Godot project foundation and test assets."""
+"""Validate the Godot world-authoring foundation and baseline player prototype."""
 
 from __future__ import annotations
 
@@ -29,19 +29,21 @@ REQUIRED_INPUT_ACTIONS = (
     "camera_zoom_out",
     "camera_reset",
 )
-FORBIDDEN_PLAYER_FILES = (
-    ROOT / "scenes/player/player.tscn",
-    ROOT / "scripts/player/player_controller.gd",
-)
 REQUIRED_PATHS = (
     ROOT / "scenes/world/regions/region_template.tscn",
     ROOT / "scenes/world/regions/validation_meadow.tscn",
+    ROOT / "scenes/player/player.tscn",
+    ROOT / "scripts/player/player_controller.gd",
+    ROOT / "scripts/player/player_movement_config.gd",
+    ROOT / "scripts/player/third_person_camera_rig.gd",
+    ROOT / "resources/player/default_player_movement.tres",
     ROOT / "addons/world_region_builder/plugin.cfg",
     ROOT / "addons/world_region_builder/plugin.gd",
     ROOT / "addons/world_region_builder/region_builder_core.gd",
     ROOT / "docs/architecture.md",
     ROOT / "docs/addons.md",
     ROOT / "docs/world_regions.md",
+    ROOT / "docs/player_controller.md",
     ROOT / "docs/performance_baseline.md",
     ROOT / "docs/roadmap.md",
     ROOT / "docs/input_map.md",
@@ -52,6 +54,7 @@ REQUIRED_PATHS = (
     ROOT / "tests/godot/region_builder_tests.gd",
     ROOT / "tests/godot/terrain3d_extension_tests.gd",
     ROOT / "tests/godot/terrain3d_region_tests.gd",
+    ROOT / "tests/godot/player_controller_tests.gd",
     ROOT / "resources/terrain/validation_meadow/assets.tres",
     ROOT / "resources/terrain/validation_meadow/material.tres",
     ROOT / "resources/terrain/validation_meadow/grass_albedo.tres",
@@ -61,7 +64,7 @@ REQUIRED_PATHS = (
     ROOT / "AGENTS.md",
     ROOT / "ASSET_LICENSES.md",
 )
-TEXT_EXTENSIONS = {".md", ".gd", ".cfg", ".godot", ".py", ".tscn", ".yml"}
+TEXT_EXTENSIONS = {".md", ".gd", ".cfg", ".godot", ".py", ".tscn", ".tres", ".yml"}
 ARABIC_PATTERN = re.compile(r"[\u0600-\u06FF]")
 
 
@@ -130,7 +133,7 @@ def main() -> int:
     plugin_path = "res://addons/world_region_builder/plugin.cfg"
     terrain_plugin_path = "res://addons/terrain_3d/plugin.cfg"
     enabled_plugins = re.search(
-        r'^enabled=PackedStringArray\((.*?)\)$',
+        r"^enabled=PackedStringArray\((.*?)\)$",
         project_text,
         flags=re.MULTILINE,
     )
@@ -143,16 +146,9 @@ def main() -> int:
     if input_error is not None:
         return fail(input_error)
 
-    for forbidden_path in FORBIDDEN_PLAYER_FILES:
-        if forbidden_path.exists():
-            return fail(
-                f"Player/gameplay content is outside the foundation scope: "
-                f"{forbidden_path.relative_to(ROOT)}"
-            )
-
     for path in REQUIRED_PATHS:
         if not path.is_file():
-            return fail(f"Required foundation file is missing: {path.relative_to(ROOT)}")
+            return fail(f"Required project file is missing: {path.relative_to(ROOT)}")
 
     plugin_config = (ROOT / "addons/world_region_builder/plugin.cfg").read_text(
         encoding="utf-8"
@@ -176,6 +172,10 @@ def main() -> int:
     world_scene = (ROOT / "scenes/world/world.tscn").read_text(encoding="utf-8")
     if 'path="res://scenes/world/regions/validation_meadow.tscn"' not in world_scene:
         return fail("The main world scene does not instance validation_meadow.")
+    if 'path="res://scenes/player/player.tscn"' not in world_scene:
+        return fail("The main world scene does not instance the player scene.")
+    if 'name="Actors"' not in world_scene or 'name="PlayerSpawnPoint"' not in world_scene:
+        return fail("The main world scene is missing the Actors container or spawn marker.")
 
     region_template = (
         ROOT / "scenes/world/regions/region_template.tscn"
@@ -189,6 +189,41 @@ def main() -> int:
     ):
         if f'name="{node_name}"' not in region_template:
             return fail(f"Region template is missing the {node_name} node.")
+
+    player_scene = (ROOT / "scenes/player/player.tscn").read_text(encoding="utf-8")
+    for required_fragment in (
+        'type="CharacterBody3D"',
+        'path="res://scripts/player/player_controller.gd"',
+        'path="res://scripts/player/third_person_camera_rig.gd"',
+        'path="res://resources/player/default_player_movement.tres"',
+        'name="CollisionShape3D"',
+        'name="CameraRig"',
+        'type="SpringArm3D"',
+    ):
+        if required_fragment not in player_scene:
+            return fail(f"The player scene is missing required component: {required_fragment}")
+
+    controller_script = (ROOT / "scripts/player/player_controller.gd").read_text(
+        encoding="utf-8"
+    )
+    for action in (
+        "move_forward",
+        "move_backward",
+        "move_left",
+        "move_right",
+        "jump",
+        "sprint",
+        "crouch",
+    ):
+        if f'"{action}"' not in controller_script:
+            return fail(f"The player controller does not use the {action} Input Map action.")
+
+    camera_script = (ROOT / "scripts/player/third_person_camera_rig.gd").read_text(
+        encoding="utf-8"
+    )
+    for action in ("camera_zoom_in", "camera_zoom_out", "camera_reset", "pause_game"):
+        if f'"{action}"' not in camera_script:
+            return fail(f"The camera rig does not use the {action} Input Map action.")
 
     scene_files = list((ROOT / "scenes").rglob("*.tscn"))
     for scene_file in scene_files:
@@ -209,10 +244,9 @@ def main() -> int:
     print(f"Main scene: {main_scene}")
     print(f"Scenes checked: {len(scene_files)}")
     print(f"Input actions checked: {len(REQUIRED_INPUT_ACTIONS)}")
-    print("Terrain3D validation scene, external resources, and persisted data are present.")
-    print("World Region Builder core and automated test harnesses are present.")
-    print("No player or gameplay code is present in the foundation.")
-    print("Text files are English-only.")
+    print("Terrain3D validation scene and persisted data are present.")
+    print("Player scene, controller, tuning resource, spawn marker, and camera rig are present.")
+    print("Project text is English-only.")
     return 0
 
 

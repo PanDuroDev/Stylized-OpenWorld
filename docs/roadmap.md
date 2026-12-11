@@ -3,8 +3,7 @@
 ## Phase 0: Project and Tooling Foundation
 
 - [x] Initialize the Godot 4.8 project.
-- [x] Keep the project in a pre-player state.
-- [x] Create a minimal world root with sky, lighting, and a preview camera.
+- [x] Create the initial world root with sky, lighting, and a preview camera.
 - [x] Add a reusable world-region scene hierarchy.
 - [x] Add named movement, interaction, menu, and camera input actions.
 - [x] Create the in-house World Region Builder editor plugin.
@@ -36,11 +35,14 @@
 
 ## Phase 3: Player and Core Gameplay
 
-- [ ] Define the player requirements and movement reference.
-- [ ] Select and rig the player character.
-- [ ] Implement movement, camera, animation, and interaction systems using the named Input Map actions.
+- [x] Add a replaceable player scene with typed baseline movement, gravity, jump, sprint, and crouch behavior.
+- [x] Add a separate third-person follow/orbit camera with zoom, reset, pitch limits, and collision handling.
+- [x] Integrate a deliberate spawn marker into the validation region composition.
+- [ ] Complete the target desktop interactive movement/camera verification.
+- [ ] Select and rig the final player character.
+- [ ] Add animation and world interaction systems using the named Input Map actions.
 - [ ] Add save data and basic gameplay state.
-- [ ] Test the player against the established terrain and region setup.
+- [ ] Test the player against additional representative terrain and region setups.
 
 ## Phase 4: Open-World Systems
 
@@ -50,4 +52,4 @@
 - [ ] Implement region streaming if profiling shows it is needed.
 - [ ] Add final audio, optimization, and platform testing.
 
-> Do not start Phase 3 until the terrain and world-authoring foundation is stable.
+> The initial player controller is a technical prototype. Do not add unrelated gameplay systems until they have separate scoped requirements.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import tempfile
 import unittest
 import urllib.error
@@ -28,13 +29,11 @@ class AddonSetupTests(unittest.TestCase):
         archive = self.root / "archive.zip"
         archive.write_bytes(b"known archive bytes")
         expected = hashlib.sha256(archive.read_bytes()).hexdigest()
-
         self.assertEqual(setup.verify_sha256(archive, expected), expected)
 
     def test_sha256_verification_rejects_unexpected_archive(self) -> None:
         archive = self.root / "archive.zip"
         archive.write_bytes(b"unexpected archive")
-
         with self.assertRaisesRegex(RuntimeError, "SHA-256 mismatch"):
             setup.verify_sha256(archive, "0" * 64)
 
@@ -65,16 +64,13 @@ class AddonSetupTests(unittest.TestCase):
             r"..\outside.txt",
             r"C:\outside.txt",
         )
-
         for index, unsafe_name in enumerate(unsafe_names):
             with self.subTest(member=unsafe_name):
                 archive = self.root / f"unsafe-{index}.zip"
                 destination = self.root / f"extract-{index}"
                 self._write_zip(archive, {unsafe_name: "must not be extracted"})
-
                 with self.assertRaisesRegex(RuntimeError, "unsafe path"):
                     setup.safe_extract(archive, destination)
-
                 self.assertFalse(destination.exists())
                 self.assertFalse((self.root / "outside.txt").exists())
 
@@ -82,14 +78,13 @@ class AddonSetupTests(unittest.TestCase):
         archive_path = self.root / "symlink.zip"
         info = zipfile.ZipInfo("package/link")
         info.create_system = 3
-        info.external_attr = (0o120777 << 16)
+        info.external_attr = 0o120777 << 16
         with zipfile.ZipFile(archive_path, "w") as archive:
             archive.writestr(info, "../../outside.txt")
 
         destination = self.root / "symlink-extract"
         with self.assertRaisesRegex(RuntimeError, "link or special file"):
             setup.safe_extract(archive_path, destination)
-
         self.assertFalse(destination.exists())
 
     def test_safe_extract_rejects_duplicate_member_paths(self) -> None:
@@ -104,7 +99,6 @@ class AddonSetupTests(unittest.TestCase):
     def test_safe_extract_rejects_invalid_zip(self) -> None:
         archive_path = self.root / "invalid.zip"
         archive_path.write_bytes(b"not a ZIP archive")
-
         with self.assertRaises(zipfile.BadZipFile):
             setup.safe_extract(archive_path, self.root / "invalid-extract")
 
@@ -116,25 +110,16 @@ class AddonSetupTests(unittest.TestCase):
         (addon / "terrain.gdextension").write_text("entry", encoding="utf-8")
 
         found = setup.find_addon_folder(
-            search_root,
-            "terrain_3d",
-            ("plugin.cfg", "terrain.gdextension"),
+            search_root, "terrain_3d", ("plugin.cfg", "terrain.gdextension")
         )
         self.assertEqual(found, addon)
-
         self.assertIsNone(
             setup.find_addon_folder(
-                search_root,
-                "terrain_3d",
-                ("plugin.cfg", "missing.gdextension"),
+                search_root, "terrain_3d", ("plugin.cfg", "missing.gdextension")
             )
         )
         self.assertIsNone(
-            setup.find_addon_folder(
-                search_root,
-                "terrain",
-                ("plugin.cfg",),
-            )
+            setup.find_addon_folder(search_root, "terrain", ("plugin.cfg",))
         )
 
     def test_terrain_install_rejects_archive_without_expected_addon_folder(self) -> None:
@@ -158,7 +143,6 @@ class AddonSetupTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as download_directory:
                 with self.assertRaisesRegex(RuntimeError, "Could not locate Terrain3D"):
                     setup.install_terrain3d(Path(download_directory))
-
         self.assertEqual(marker.read_text(encoding="utf-8"), "keep me")
 
     def test_terrain_install_installs_only_verified_expected_folder(self) -> None:
@@ -206,7 +190,6 @@ class AddonSetupTests(unittest.TestCase):
         source = self.root / "new-addon"
         source.mkdir()
         (source / "plugin.cfg").write_text("new version", encoding="utf-8")
-
         destination = self.addons_dir / "example_addon"
         destination.mkdir()
         (destination / "plugin.cfg").write_text("old version", encoding="utf-8")
@@ -216,8 +199,7 @@ class AddonSetupTests(unittest.TestCase):
         setup.replace_directory(source, destination)
 
         self.assertEqual(
-            (destination / "plugin.cfg").read_text(encoding="utf-8"),
-            "new version",
+            (destination / "plugin.cfg").read_text(encoding="utf-8"), "new version"
         )
         self.assertFalse((destination / "obsolete.bin").exists())
         self.assertEqual(
@@ -229,24 +211,54 @@ class AddonSetupTests(unittest.TestCase):
         source = self.root / "new-addon"
         source.mkdir()
         (source / "plugin.cfg").write_text("new version", encoding="utf-8")
-
         destination = self.addons_dir / "example_addon"
         destination.mkdir()
         marker = destination / "working-install.txt"
         marker.write_text("previous working version", encoding="utf-8")
 
-        with mock.patch.object(setup.shutil, "copytree", side_effect=OSError("disk full")):
+        with mock.patch.object(
+            setup.shutil, "copytree", side_effect=OSError("disk full")
+        ):
             with self.assertRaisesRegex(OSError, "disk full"):
                 setup.replace_directory(source, destination)
 
         self.assertEqual(marker.read_text(encoding="utf-8"), "previous working version")
         self.assertEqual(list(destination.iterdir()), [marker])
 
+    def test_atomic_swap_failure_restores_previous_addon(self) -> None:
+        source = self.root / "new-addon"
+        source.mkdir()
+        (source / "plugin.cfg").write_text("new version", encoding="utf-8")
+        destination = self.addons_dir / "example_addon"
+        destination.mkdir()
+        marker = destination / "working-install.txt"
+        marker.write_text("previous working version", encoding="utf-8")
+
+        real_replace = os.replace
+        replace_calls = 0
+
+        def fail_install_rename(source_path: Path, destination_path: Path) -> None:
+            nonlocal replace_calls
+            replace_calls += 1
+            if replace_calls == 2:
+                raise OSError("simulated destination rename failure")
+            real_replace(source_path, destination_path)
+
+        with mock.patch.object(setup.os, "replace", side_effect=fail_install_rename):
+            with self.assertRaisesRegex(OSError, "destination rename failure"):
+                setup.replace_directory(source, destination)
+
+        self.assertEqual(
+            marker.read_text(encoding="utf-8"),
+            "previous working version",
+            "The previous installation must be restored after a failed swap.",
+        )
+        self.assertEqual(list(destination.iterdir()), [marker])
+
     def test_staging_directory_failure_preserves_existing_addon(self) -> None:
         source = self.root / "new-addon"
         source.mkdir()
         (source / "plugin.cfg").write_text("new version", encoding="utf-8")
-
         destination = self.addons_dir / "example_addon"
         destination.mkdir()
         marker = destination / "working-install.txt"

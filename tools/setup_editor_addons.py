@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Download pinned editor add-ons into the local Godot project."""
+"""Download and safely install the project's pinned Godot editor add-ons."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import os
+import re
 import shutil
+import stat
 import sys
 import tempfile
 import urllib.error
 import urllib.request
+import uuid
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -34,14 +38,27 @@ PROTON_SCATTER_URL = (
 
 
 def download_file(url: str, destination: Path) -> None:
+    """Download to a sibling temporary file so interrupted downloads are discarded."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    partial_path = destination.with_name(destination.name + ".part")
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "StylizedOpenWorld-AddonSetup/1.0"},
     )
-    print(f"Downloading: {url}")
-    with urllib.request.urlopen(request, timeout=90) as response:
-        with destination.open("wb") as output:
-            shutil.copyfileobj(response, output)
+
+    try:
+        print(f"Downloading: {url}")
+        with urllib.request.urlopen(request, timeout=90) as response:
+            with partial_path.open("wb") as output:
+                shutil.copyfileobj(response, output)
+
+        if not partial_path.is_file() or partial_path.stat().st_size == 0:
+            raise RuntimeError("The download was empty.")
+
+        partial_path.replace(destination)
+    except Exception:
+        partial_path.unlink(missing_ok=True)
+        raise
 
 
 def sha256_file(path: Path) -> str:
@@ -52,25 +69,165 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def verify_sha256(path: Path, expected_digest: str) -> str:
+    actual_digest = sha256_file(path)
+    if actual_digest.lower() != expected_digest.lower():
+        raise RuntimeError(
+            "Terrain3D archive SHA-256 mismatch. "
+            f"Expected {expected_digest}, received {actual_digest}. "
+            "The download was not installed."
+        )
+    return actual_digest
+
+
 def safe_extract(archive_path: Path, destination: Path) -> None:
-    destination.mkdir(parents=True, exist_ok=True)
+    """Validate every ZIP member before extracting any member."""
     destination_root = destination.resolve()
+    validated_members: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
+    seen_paths: set[str] = set()
 
     with zipfile.ZipFile(archive_path) as archive:
         for member in archive.infolist():
-            target = (destination / member.filename).resolve()
-            if target != destination_root and destination_root not in target.parents:
+            original_name = member.filename
+            normalized_name = original_name.replace("\\", "/")
+
+            if (
+                not normalized_name
+                or "\x00" in normalized_name
+                or normalized_name.startswith("/")
+                or normalized_name.startswith("//")
+                or re.match(r"^[a-zA-Z]:", normalized_name)
+            ):
                 raise RuntimeError(
-                    f"Archive contains an unsafe path: {member.filename}"
+                    f"Archive contains an unsafe path: {original_name!r}"
                 )
-            archive.extract(member, destination)
+
+            relative_path = PurePosixPath(normalized_name)
+            parts = relative_path.parts
+            if not parts or any(part in ("", ".", "..") for part in parts):
+                raise RuntimeError(
+                    f"Archive contains an unsafe path: {original_name!r}"
+                )
+
+            normalized_key = "/".join(parts).rstrip("/")
+            if normalized_key in seen_paths:
+                raise RuntimeError(
+                    f"Archive contains a duplicate path: {original_name!r}"
+                )
+            seen_paths.add(normalized_key)
+
+            file_mode = (member.external_attr >> 16) & 0xFFFF
+            file_type = stat.S_IFMT(file_mode)
+            if file_type == stat.S_IFLNK or file_type not in (
+                0,
+                stat.S_IFREG,
+                stat.S_IFDIR,
+            ):
+                raise RuntimeError(
+                    f"Archive contains a link or special file: {original_name!r}"
+                )
+
+            target_path = (destination_root / Path(*parts)).resolve()
+            if (
+                target_path != destination_root
+                and destination_root not in target_path.parents
+            ):
+                raise RuntimeError(
+                    f"Archive contains an unsafe path: {original_name!r}"
+                )
+
+            validated_members.append((member, parts))
+
+        destination.mkdir(parents=True, exist_ok=True)
+
+        for member, parts in validated_members:
+            target_path = (destination / Path(*parts)).resolve()
+            if (
+                target_path != destination_root
+                and destination_root not in target_path.parents
+            ):
+                raise RuntimeError(
+                    f"Extraction target escaped its destination: {member.filename!r}"
+                )
+
+            if member.is_dir():
+                target_path.mkdir(parents=True, exist_ok=True)
+                continue
+
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(member, "r") as source, target_path.open("wb") as output:
+                shutil.copyfileobj(source, output)
+
+
+def find_addon_folder(
+    search_root: Path,
+    folder_name: str,
+    required_files: tuple[str, ...],
+) -> Path | None:
+    """Find an exact add-on directory name containing all required marker files."""
+    for candidate in sorted(search_root.rglob(folder_name)):
+        if not candidate.is_dir():
+            continue
+        if all((candidate / marker).is_file() for marker in required_files):
+            return candidate
+    return None
+
+
+def _remove_path(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
 
 
 def replace_directory(source: Path, destination: Path) -> None:
-    if destination.exists():
-        shutil.rmtree(destination)
+    """Stage a complete copy and atomically swap it into place with rollback."""
+    if not source.is_dir():
+        raise RuntimeError(f"Add-on source directory does not exist: {source}")
+
     destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source, destination)
+    stage_parent = Path(
+        tempfile.mkdtemp(
+            prefix=f".{destination.name}.stage-",
+            dir=destination.parent,
+        )
+    )
+    staged_addon = stage_parent / destination.name
+    backup_path = destination.parent / (
+        f".{destination.name}.backup-{uuid.uuid4().hex}"
+    )
+    destination_existed = destination.exists() or destination.is_symlink()
+    backup_created = False
+
+    try:
+        shutil.copytree(source, staged_addon)
+        if not staged_addon.is_dir() or not any(staged_addon.iterdir()):
+            raise RuntimeError("The staged add-on directory is empty or incomplete.")
+
+        if destination_existed:
+            os.replace(destination, backup_path)
+            backup_created = True
+
+        try:
+            os.replace(staged_addon, destination)
+        except OSError:
+            if backup_created:
+                try:
+                    os.replace(backup_path, destination)
+                    backup_created = False
+                except OSError as restore_error:
+                    raise RuntimeError(
+                        "Installation failed and the previous add-on could not be "
+                        f"restored automatically. Backup retained at {backup_path}: "
+                        f"{restore_error}"
+                    ) from restore_error
+            raise
+
+        if backup_created:
+            _remove_path(backup_path)
+            backup_created = False
+    finally:
+        shutil.rmtree(stage_parent, ignore_errors=True)
 
 
 def install_terrain3d(temp_root: Path) -> None:
@@ -78,26 +235,18 @@ def install_terrain3d(temp_root: Path) -> None:
     extract_root = temp_root / "terrain3d"
 
     download_file(TERRAIN3D_URL, archive_path)
-    actual_digest = sha256_file(archive_path)
-    if actual_digest.lower() != TERRAIN3D_SHA256:
-        raise RuntimeError(
-            "Terrain3D archive SHA-256 mismatch. The download was not installed."
-        )
-
+    verify_sha256(archive_path, TERRAIN3D_SHA256)
     safe_extract(archive_path, extract_root)
-    descriptors = list(extract_root.rglob("terrain.gdextension"))
-    addon_source = next(
-        (
-            item.parent
-            for item in descriptors
-            if item.parent.name == "terrain_3d"
-            and (item.parent / "plugin.cfg").is_file()
-        ),
-        None,
+
+    addon_source = find_addon_folder(
+        extract_root,
+        "terrain_3d",
+        ("plugin.cfg", "terrain.gdextension"),
     )
     if addon_source is None:
         raise RuntimeError(
-            "Could not locate Terrain3D's terrain_3d add-on folder in the archive."
+            "Could not locate Terrain3D's terrain_3d add-on folder "
+            "with its plugin and GDExtension descriptors."
         )
 
     replace_directory(addon_source, ADDONS_DIR / "terrain_3d")
@@ -111,18 +260,15 @@ def install_proton_scatter(temp_root: Path) -> None:
     download_file(PROTON_SCATTER_URL, archive_path)
     safe_extract(archive_path, extract_root)
 
-    plugin_configs = list(extract_root.rglob("plugin.cfg"))
-    addon_source = next(
-        (
-            item.parent
-            for item in plugin_configs
-            if item.parent.name == "proton_scatter"
-        ),
-        None,
+    addon_source = find_addon_folder(
+        extract_root,
+        "proton_scatter",
+        ("plugin.cfg",),
     )
     if addon_source is None:
         raise RuntimeError(
-            "Could not locate ProtonScatter's proton_scatter add-on folder."
+            "Could not locate ProtonScatter's proton_scatter add-on folder "
+            "with its plugin descriptor."
         )
 
     replace_directory(addon_source, ADDONS_DIR / "proton_scatter")

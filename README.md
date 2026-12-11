@@ -18,15 +18,15 @@ It intentionally does not contain a player character, character controller, game
 - Optional ProtonScatter setup support for procedural placement of general scene assets.
 - Godot's built-in Jolt Physics backend.
 - A documented asset and third-party license workflow.
-- A headless Godot import and startup check in GitHub Actions.
-- A project validator for structure, scene references, input actions, and foundation scope.
+- Python behavior tests and a Godot headless test harness for foundation tooling.
+- GitHub Actions checks for repository validation, add-on setup behavior, editor-plugin import, region-builder logic, and main-scene startup.
 
 Third-party editor add-ons are downloaded locally by the setup script and are intentionally not committed as large binary dependencies.
 
 ## Requirements
 
 - Godot 4.8.
-- Python 3.9 or newer for add-on setup and project validation.
+- Python 3.10 or newer for add-on setup, tests, and project validation.
 - Git, when cloning the repository.
 
 ## Setup
@@ -49,30 +49,41 @@ To install only ProtonScatter:
 
     python tools/setup_editor_addons.py --only proton-scatter
 
+The installer verifies the pinned Terrain3D digest, rejects unsafe ZIP entries, checks the expected add-on folder, and stages replacements before swapping them into the addons directory. Native add-on binaries and downloaded archives remain local and are not committed.
+
 ## Input Actions
 
 Named defaults are configured in Project Settings > Input Map. See docs/input_map.md for the action names and keyboard/mouse bindings. Gameplay scripts should use these action names instead of hard-coded keys.
 
 ## World Authoring
 
-Use the **World Region Builder** dock to create a region scene from the shared template, open the world or template scene, and validate a scene's Regions container. See docs/architecture.md for scene boundaries.
+Use the **World Region Builder** dock to create a region scene from the shared template, open the world or template scene, and validate a scene's Regions container. See docs/architecture.md for scene boundaries and tests/README.md for automated and manual verification.
 
 ## Validation
 
-Run the repository checks:
+Run the repository validator:
 
     python tools/validate_project.py
 
-GitHub Actions performs a headless import and project startup check using Godot 4.8.
+Run the Python behavior tests:
+
+    python3 -m unittest discover -s tests -p "test_*.py" -v
+
+Run the Godot headless tests:
+
+    godot --headless --path . --script res://tests/godot/region_builder_tests.gd
+
+GitHub Actions also performs an enabled-editor-plugin import and main-scene startup check using Godot 4.8 RC3.
 
 ## Repository Layout
 
 - scenes/world/: world root and region templates.
 - assets/: imported art, models, textures, and audio.
 - resources/: reusable game and environment resources.
-- addons/world_region_builder/: the project's in-house editor plugin.
+- addons/world_region_builder/: the project's in-house editor plugin and testable core logic.
 - addons/: locally installed third-party editor add-ons.
 - tools/: setup and validation utilities.
+- tests/: Python and Godot headless tests plus the manual editor checklist.
 - docs/: architecture, input, add-on, asset, and roadmap documentation.
 - ASSET_LICENSES.md: third-party asset and add-on license records.
 - AGENTS.md: project rules for contributors and coding agents.

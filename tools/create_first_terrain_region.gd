@@ -222,11 +222,6 @@ func _create_height_map() -> Image:
 	settings["origin_x"] = 0.0
 	settings["origin_z"] = 0.0
 	settings["vertex_spacing"] = 1.0
-	settings["relief_m"] = 10.0
-	settings["feature_scale"] = 125.0
-	settings["detail_strength"] = 0.35
-	settings["valley_strength"] = 0.8
-	settings["erosion_strength"] = 0.35
 	_generation_result = TerrainGeneratorCore.generate(settings)
 	var metrics: Dictionary = _generation_result["metrics"]
 	print("PROCEDURAL_TERRAIN_METRICS ", JSON.stringify(metrics))

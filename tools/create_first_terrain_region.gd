@@ -36,7 +36,7 @@ func _initialize() -> void:
 
 func _generate() -> void:
 	var absolute_extension_path := ProjectSettings.globalize_path(EXTENSION_PATH)
-	if not GDExtensionManager.is_extension_loaded(absolute_extension_path):
+	if not ClassDB.class_exists("Terrain3D"):
 		var load_status: int = GDExtensionManager.load_extension(absolute_extension_path)
 		if load_status != 0 and load_status != 2:
 			_fail("Could not load Terrain3D 1.1.0 GDExtension. Load status: " + str(load_status))

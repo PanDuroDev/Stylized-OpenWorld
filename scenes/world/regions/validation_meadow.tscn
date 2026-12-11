@@ -11,11 +11,11 @@ roughness = 0.92
 radius = 0.65
 height = 1.3
 
-[node name="ValidationMeadow" type="Node3D" unique_id=638648393]
+[node name="ValidationMeadow" type="Node3D" unique_id=614025314]
 
-[node name="TerrainRoot" type="Node3D" parent="." unique_id=404401940]
+[node name="TerrainRoot" type="Node3D" parent="." unique_id=633258416]
 
-[node name="Terrain3D" type="Terrain3D" parent="TerrainRoot" unique_id=2096392875]
+[node name="Terrain3D" type="Terrain3D" parent="TerrainRoot" unique_id=315112553]
 data_directory = "res://resources/terrain/validation_meadow/data"
 material = ExtResource("1_jc4xy")
 assets = ExtResource("2_vhbjl")
@@ -24,15 +24,15 @@ free_editor_textures = false
 top_level = true
 metadata/_edit_lock_ = true
 
-[node name="VegetationRoot" type="Node3D" parent="." unique_id=566835057]
+[node name="VegetationRoot" type="Node3D" parent="." unique_id=341419474]
 
-[node name="StructuresRoot" type="Node3D" parent="." unique_id=604354376]
+[node name="StructuresRoot" type="Node3D" parent="." unique_id=1242497283]
 
-[node name="PropsRoot" type="Node3D" parent="." unique_id=1675728066]
+[node name="PropsRoot" type="Node3D" parent="." unique_id=1782800916]
 
-[node name="ScaleMarker" type="MeshInstance3D" parent="PropsRoot" unique_id=268950216]
+[node name="ScaleMarker" type="MeshInstance3D" parent="PropsRoot" unique_id=1587634262]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 145, 0.86326754, 128)
 material_override = SubResource("StandardMaterial3D_judku")
 mesh = SubResource("SphereMesh_ew7a3")
 
-[node name="EnvironmentEffectsRoot" type="Node3D" parent="." unique_id=1054927940]
+[node name="EnvironmentEffectsRoot" type="Node3D" parent="." unique_id=903158547]

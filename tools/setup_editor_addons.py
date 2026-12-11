@@ -117,10 +117,11 @@ def safe_extract(archive_path: Path, destination: Path) -> None:
             seen_paths.add(normalized_key)
 
             file_mode = (member.external_attr >> 16) & 0xFFFF
-            if stat.S_ISLNK(file_mode) or (
-                file_mode
-                and not stat.S_ISREG(file_mode)
-                and not stat.S_ISDIR(file_mode)
+            file_type = stat.S_IFMT(file_mode)
+            if file_type == stat.S_IFLNK or file_type not in (
+                0,
+                stat.S_IFREG,
+                stat.S_IFDIR,
             ):
                 raise RuntimeError(
                     f"Archive contains a link or special file: {original_name!r}"

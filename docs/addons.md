@@ -22,7 +22,7 @@ Install the official pinned package before opening the project:
 
     python tools/setup_editor_addons.py --only terrain3d
 
-Terrain3D is a native GDExtension and editor plugin. The setup script verifies the official release archive SHA-256, validates all archive entries and required descriptors, and stages replacement safely. Platform-specific native binaries remain local and are not stored in Git.
+Terrain3D is a native GDExtension and editor plugin. The setup script verifies the official release archive SHA-256, validates all archive entries and required descriptors, and stages replacement safely. It also applies a small local compatibility correction to Terrain3D 1.1.0's `DoubleSlider` editor UI: Godot 4.8 renamed the display-scale settings to `interface/editor/appearance/display_scale` and `interface/editor/appearance/custom_display_scale`, while the pinned release still reads the old paths. This avoids a nil-to-int script error when the plugin initializes in a fresh Godot 4.8 editor profile. The upstream archive itself is still pinned and hash-verified; the correction is applied only to the local ignored add-on copy. Platform-specific native binaries remain local and are not stored in Git.
 
 The project enables res://addons/terrain_3d/plugin.cfg. The dedicated CI check verifies that native classes are registered, the Terrain3D class can be instantiated, and the reported version starts with 1.1.0. The CI editor-import step checks the plugin integration, and the region test checks that saved terrain data and instancer resources load. These checks do not replace visual inspection in the desktop editor on each developer's target GPU.
 

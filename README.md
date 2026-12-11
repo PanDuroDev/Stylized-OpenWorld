@@ -41,7 +41,7 @@ ProtonScatter is optional. Install it separately only for evaluation:
 
 Do not enable ProtonScatter unless its compatibility has been verified in the Godot build you use. Terrain3D already provides the vegetation-instancing workflow used by this region.
 
-The setup script verifies the pinned Terrain3D archive digest, rejects unsafe ZIP entries, checks the expected add-on descriptors, and stages replacements before swapping them into the addons directory. Native binaries, downloaded archives, and local caches remain outside Git.
+The setup script verifies the pinned Terrain3D archive digest, rejects unsafe ZIP entries, checks the expected add-on descriptors, stages replacements before swapping them into the addons directory, and applies a small Godot 4.8 editor-setting path correction required by the pinned Terrain3D 1.1.0 UI. Native binaries, downloaded archives, and local caches remain outside Git.
 
 ## World Authoring
 

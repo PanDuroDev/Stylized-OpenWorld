@@ -1,31 +1,31 @@
 # Asset Pipeline
 
-## الهدف الفني
+## Art Direction
 
-الحفاظ على عالم 3D بأسلوب Stylized متناسق، مع تفضيل الأصول المجانية ذات الجودة الجيدة والتراخيص الواضحة.
+Maintain a cohesive stylized 3D world. Prefer high-quality free assets with clear, compatible licenses.
 
-## المصادر المرشحة
+## Candidate Sources
 
-هذه مصادر للبحث، وليست تأكيدًا بأن أي حزمة بعينها قد تم استيرادها:
+These are candidate sources for asset discovery. Listing a source does not mean that any of its asset packs have been downloaded or imported.
 
-- [Quaternius](https://quaternius.com/): شخصيات وبيئات وطبيعة وأصول Stylized.
-- [KayKit](https://kaylousberg.com/): حزم بيئات وشخصيات وأصول منخفضة التفاصيل.
-- [Kenney](https://kenney.nl/assets): عناصر وواجهات ومجسمات وأصوات.
-- [Poly Haven](https://polyhaven.com/): خامات وHDRI ومجسمات، عند الحاجة إلى عناصر أكثر واقعية.
-- [Crateyard](https://crateyard.com/animations): تحريكات بشرية.
-- [Sonniss GDC](https://gdc.sonniss.com/): مؤثرات صوتية.
-- [Pixabay](https://pixabay.com/): موسيقى ومؤثرات صوتية وفق شروط الترخيص الخاصة بها.
+- [Quaternius](https://quaternius.com/): Stylized characters, environments, vegetation, and props.
+- [KayKit](https://kaylousberg.com/): Environment, character, and low-poly asset packs.
+- [Kenney](https://kenney.nl/assets): Props, UI assets, models, and audio.
+- [Poly Haven](https://polyhaven.com/): Materials, HDRIs, and models when more realistic elements are needed.
+- [Crateyard](https://crateyard.com/animations): Humanoid animations.
+- [Sonniss GDC](https://gdc.sonniss.com/): Sound effects.
+- [Pixabay](https://pixabay.com/): Music and sound effects, subject to the applicable content license.
 
-## شروط قبول الأصل
+## Asset Acceptance Requirements
 
-1. التحقق من صفحة الأصل نفسها، وليس الاكتفاء بترخيص الموقع أو الحزمة الأم.
-2. تسجيل اسم الأصل والرابط والترخيص وأي شرط نسب مطلوب في `ASSET_LICENSES.md`.
-3. تفضيل GLB/glTF للمجسمات والشخصيات والتحريكات.
-4. فحص القياس والاتجاه والمحاور والخامات وSkeleton قبل إدخال الأصل إلى مشاهد اللعبة.
-5. اختبار الأصل داخل مشهد صغير مستقل قبل دمجه في العالم.
-6. عدم إعادة توزيع ملفات الأصول الخام خارج حدود الترخيص.
+1. Verify the license on the specific asset or pack page. Do not rely only on a site's general license statement.
+2. Record the asset name, source URL, license, and any required attribution in `ASSET_LICENSES.md`.
+3. Prefer GLB/glTF for models, characters, and animations.
+4. Check scale, orientation, axis conventions, materials, and skeleton compatibility before integrating an asset.
+5. Test each asset in a small isolated scene before adding it to the main world.
+6. Do not redistribute raw asset files beyond the permissions granted by their licenses.
 
-## تنظيم المجلدات
+## Folder Organization
 
 - `assets/characters/`
 - `assets/environment/vegetation/`
@@ -36,10 +36,10 @@
 - `assets/audio/music/`
 - `assets/audio/sfx/`
 
-## الأداء
+## Performance Guidelines
 
-- استخدام LOD للمجسمات البعيدة عند الحاجة.
-- استخدام MultiMesh لتكرار النباتات والعناصر المتشابهة بكثافة.
-- ضبط أحجام الخامات وعدد المواد.
-- تقسيم العالم إلى مناطق قابلة للتحميل بدل وضع العالم كله في مشهد واحد.
-- عدم إدخال Terrain3D أو أي إضافة خارجية قبل التحقق من توافق إصدارها مع إصدار Godot المستخدم.
+- Use LOD for distant meshes where appropriate.
+- Use MultiMesh for dense repetition of vegetation and other repeated objects.
+- Keep texture sizes and material counts under control.
+- Divide the world into loadable regions instead of placing the entire world in one scene.
+- Do not add Terrain3D or another external plugin until its compatibility with the selected Godot version has been verified.

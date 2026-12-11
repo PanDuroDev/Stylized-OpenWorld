@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the pre-player Godot project foundation."""
+"""Validate the pre-player Godot project foundation and test assets."""
 
 from __future__ import annotations
 
@@ -37,11 +37,14 @@ REQUIRED_PATHS = (
     ROOT / "scenes/world/regions/region_template.tscn",
     ROOT / "addons/world_region_builder/plugin.cfg",
     ROOT / "addons/world_region_builder/plugin.gd",
+    ROOT / "addons/world_region_builder/region_builder_core.gd",
     ROOT / "docs/architecture.md",
     ROOT / "docs/addons.md",
     ROOT / "docs/input_map.md",
     ROOT / "tools/setup_editor_addons.py",
     ROOT / "tools/validate_project.py",
+    ROOT / "tests/test_setup_editor_addons.py",
+    ROOT / "tests/godot/region_builder_tests.gd",
     ROOT / "AGENTS.md",
     ROOT / "ASSET_LICENSES.md",
 )
@@ -133,19 +136,8 @@ def main() -> int:
     plugin_config = (ROOT / "addons/world_region_builder/plugin.cfg").read_text(
         encoding="utf-8"
     )
-    plugin_script = (ROOT / "addons/world_region_builder/plugin.gd").read_text(
-        encoding="utf-8"
-    )
     if 'name="World Region Builder"' not in plugin_config:
         return fail("World Region Builder plugin metadata is missing its name.")
-    for required_method in (
-        "_on_create_region_pressed",
-        "_on_open_world_pressed",
-        "_on_open_template_pressed",
-        "_on_validate_scene_pressed",
-    ):
-        if f"func {required_method}(" not in plugin_script:
-            return fail(f"World Region Builder is missing {required_method}().")
 
     region_template = (
         ROOT / "scenes/world/regions/region_template.tscn"
@@ -179,7 +171,7 @@ def main() -> int:
     print(f"Main scene: {main_scene}")
     print(f"Scenes checked: {len(scene_files)}")
     print(f"Input actions checked: {len(REQUIRED_INPUT_ACTIONS)}")
-    print("World Region Builder plugin files are present and enabled.")
+    print("World Region Builder core and automated test harnesses are present.")
     print("No player or gameplay code is present in the foundation.")
     print("Text files are English-only.")
     return 0

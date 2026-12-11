@@ -11,9 +11,14 @@
 This small in-house editor plugin provides a dock for repetitive world-authoring tasks:
 
 - Create a new region scene from scenes/world/regions/region_template.tscn.
-- Validate region names and avoid overwriting existing scenes.
-- Open the main world scene or the region template.
-- Check whether the currently edited scene has a Regions container and whether its direct children are Node3D instances.
+- Accept only safe lowercase snake_case names and reject names that can escape the regions directory.
+- Preserve existing files and directories; never overwrite an existing destination.
+- Save to a temporary scene first, reload it, and rename it into its final location only after a successful save.
+- Refresh the editor filesystem and open the new scene only after finalization and reload succeed.
+- Open the main world scene or the region template with explicit load-failure status.
+- Validate the active scene's Regions container type and each direct region child's type, including empty containers.
+
+The plugin's testable logic lives in addons/world_region_builder/region_builder_core.gd. The Godot headless harness covers naming, collision, template validation, and scene validation. Dock and EditorInterface interactions still require the manual Godot 4.8 desktop-editor checklist in tests/README.md.
 
 It creates scene files only. It does not generate terrain, alter existing scenes, or add gameplay systems.
 
@@ -29,7 +34,7 @@ It creates scene files only. It does not generate terrain, alter existing scenes
 
 Terrain3D is the primary terrain authoring dependency. It provides editable large-scale terrain, texture layers, LOD, heightmap import, foliage instancing, and an ocean mesh workflow.
 
-Terrain3D is a native GDExtension and its release contains platform-specific binaries. The full release is not stored in this repository. The setup script downloads the official release archive and verifies its published SHA-256 digest before extracting the add-on.
+Terrain3D is a native GDExtension and its release contains platform-specific binaries. The full release is not stored in this repository. The setup script downloads the official release archive and verifies its pinned SHA-256 digest before extracting the add-on. It validates all archive paths and required descriptor files, stages a complete replacement beside the destination, and swaps it into place only after staging succeeds. A failed verification or staging operation leaves the previous installation untouched.
 
 Install:
 
@@ -50,12 +55,20 @@ Install:
 
     python tools/setup_editor_addons.py --only proton-scatter
 
-Enable it manually only after checking the editor output and testing it in the target Godot 4.8 build.
+The setup script validates the ZIP archive paths and required plugin descriptor, then stages and swaps the installed folder without deleting a working copy before the replacement is ready. Enable it manually only after checking the editor output and testing it in the target Godot 4.8 build.
+
+## Testing Framework
+
+Run the setup-script tests with:
+
+    python3 -m unittest discover -s tests -p "test_*.py" -v
+
+Run the region-builder tests with:
+
+    godot --headless --path . --script res://tests/godot/region_builder_tests.gd
+
+GitHub Actions runs both suites, the enabled-plugin headless editor import, and main-scene startup. The manual EditorInterface verification checklist is documented in tests/README.md.
 
 ## Physics
 
 Godot includes Jolt Physics as a built-in 3D physics engine. The project selects the built-in Jolt engine in project settings; no external Jolt plugin is required.
-
-## Testing Framework
-
-The foundation uses a Python structure validator and Godot headless editor import/startup checks in CI. Add a Godot test framework only after its stable release explicitly supports the selected Godot 4.8 version.

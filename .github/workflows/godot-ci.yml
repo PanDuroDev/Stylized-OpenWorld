@@ -18,6 +18,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run add-on setup behavior tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
       - name: Validate repository structure
         run: python3 tools/validate_project.py
 
@@ -41,6 +49,7 @@ jobs:
 
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          "$GODOT_BIN" --version
 
       - name: Import project and enabled editor plugins
         shell: bash
@@ -51,6 +60,18 @@ jobs:
 
           if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" "$LOG_FILE"; then
             echo "Godot reported a script or plugin loading error."
+            exit 1
+          fi
+
+      - name: Run World Region Builder headless tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/world-region-builder-tests.log"
+          "$GODOT_BIN" --headless --path . --script res://tests/godot/region_builder_tests.gd 2>&1 | tee "$LOG_FILE"
+
+          if grep -E "SCRIPT ERROR:|Parse Error:|FAIL:" "$LOG_FILE"; then
+            echo "World Region Builder headless tests reported an error."
             exit 1
           fi
 

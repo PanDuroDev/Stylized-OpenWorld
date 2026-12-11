@@ -1,47 +1,47 @@
 # Stylized Open World
 
-مشروع لعبة عالم مفتوح ثلاثية الأبعاد بأسلوب فني **Stylized**، مبني باستخدام Godot 4.8 وGDScript.
+A 3D open-world game with a **stylized** visual direction, built with Godot 4.8 and GDScript.
 
-## الحالة الحالية
+## Current Status
 
-هذه هي نقطة البداية التقنية للمشروع. يتضمن المستودع حاليًا:
+This repository contains the project's initial technical foundation:
 
-- مشروع Godot قابل للفتح من المحرر.
-- مشهد عالم أولي بإضاءة وسماء وأرضية.
-- شخصية تجريبية قابلة للحركة والقفز.
-- أشجار هندسية مؤقتة لاختبار توزيع عناصر البيئة.
-- سجل لتراخيص الأصول وخطة لاستيرادها لاحقًا.
+- A Godot project that can be opened in the editor.
+- A starter world scene with lighting, sky, and ground.
+- A prototype player character with movement and jumping.
+- Temporary procedural trees for testing environment layout.
+- Asset licensing records and an asset integration plan.
 
-المجسمات الهندسية الحالية مجرد عناصر مؤقتة (Graybox)، وليست الأصول الفنية النهائية.
+The current geometry is temporary graybox content, not final production art.
 
-## التشغيل
+## Running the Project
 
-1. ثبّت إصدار Godot 4.8.
-2. افتح المشروع من خلال ملف `project.godot`.
-3. شغّل المشروع باستخدام `F6` للمشهد الحالي أو `F5` للمشروع.
+1. Install Godot 4.8.
+2. Open the project using `project.godot`.
+3. Run the project with `F5`, or run the current scene with `F6`.
 
-### التحكم
+### Controls
 
-| المفتاح | الوظيفة |
+| Key | Action |
 |---|---|
-| W / A / S / D | الحركة |
-| Space | القفز |
+| W / A / S / D | Move |
+| Space | Jump |
 
-## بنية المشروع
+## Project Structure
 
-- `scenes/`: مشاهد العالم والشخصيات والبيئة.
-- `scripts/`: منطق اللعب المكتوب بـ GDScript.
-- `assets/`: الأصول الفنية والصوتية التي ستضاف لاحقًا.
-- `docs/`: وثائق التصميم وخط أنابيب الأصول.
-- `ASSET_LICENSES.md`: سجل مصادر الأصول وتراخيصها.
+- `scenes/`: World, character, and environment scenes.
+- `scripts/`: Gameplay logic written in GDScript.
+- `assets/`: Art and audio assets to be added.
+- `docs/`: Design notes and asset pipeline documentation.
+- `ASSET_LICENSES.md`: Asset sources and license records.
 
-## مبادئ التطوير
+## Development Principles
 
-- استخدام أصول مجانية عالية الجودة مع التحقق من الترخيص قبل إضافتها.
-- تفضيل GLB/glTF للمجسمات والشخصيات والتحريكات.
-- الحفاظ على أسلوب فني متناسق بدل خلط حزم غير متوافقة.
-- تصميم البيئة على مناطق قابلة للتوسع والاختبار.
-- مراعاة الأداء باستخدام LOD وMultiMesh عند الحاجة.
-- تنفيذ العمل عبر فروع وPull Requests وعدم الالتزام مباشرة إلى `main`.
+- Prefer high-quality free assets with verified licenses.
+- Prefer GLB/glTF for 3D models, characters, and animations.
+- Maintain a consistent art direction instead of mixing incompatible asset packs.
+- Build the environment as expandable, testable regions.
+- Use LOD and MultiMesh where appropriate to maintain performance.
+- Work through branches and pull requests; do not commit directly to `main`.
 
-راجع [خطة الأصول](docs/asset_pipeline.md) و[خارطة الطريق](docs/roadmap.md).
+See the [asset pipeline](docs/asset_pipeline.md) and [roadmap](docs/roadmap.md).

@@ -69,8 +69,37 @@ func _run() -> void:
 		return
 
 	var height_range: Vector2 = data.call("get_height_range")
-	if absf(height_range.y - height_range.x) < 5.0:
-		push_error("The persisted height map does not contain useful elevation variation.")
+	var measured_relief := absf(height_range.y - height_range.x)
+	if measured_relief < 8.0 or measured_relief > 12.0:
+		push_error(
+			"The persisted meadow must have 8-12 m relief. Measured: "
+			+ str(measured_relief)
+		)
+		quit(1)
+		return
+
+	var slope_samples: Array[float] = []
+	var gentle_samples := 0
+	for z in range(4, 252, 4):
+		for x in range(4, 252, 4):
+			var west := float(data.call("get_surface_height", Vector3(float(x - 1), 0.0, float(z))))
+			var east := float(data.call("get_surface_height", Vector3(float(x + 1), 0.0, float(z))))
+			var north := float(data.call("get_surface_height", Vector3(float(x), 0.0, float(z - 1))))
+			var south := float(data.call("get_surface_height", Vector3(float(x), 0.0, float(z + 1))))
+			var gradient := Vector2((east - west) * 0.5, (south - north) * 0.5).length()
+			var slope_degrees := rad_to_deg(atan(gradient))
+			slope_samples.append(slope_degrees)
+			if slope_degrees <= 15.0:
+				gentle_samples += 1
+	slope_samples.sort()
+	var p95_index := int(round(float(slope_samples.size() - 1) * 0.95))
+	var slope_p95 := slope_samples[p95_index]
+	var gentle_fraction := float(gentle_samples) / float(slope_samples.size())
+	if slope_p95 > 12.0 or gentle_fraction < 0.90:
+		push_error(
+			"Meadow slope acceptance failed. p95="
+			+ str(slope_p95) + " degrees, gentle_fraction=" + str(gentle_fraction)
+		)
 		quit(1)
 		return
 
@@ -115,7 +144,9 @@ func _run() -> void:
 
 	print(
 		"PASS: Terrain3D region loaded. region_count=", region_count,
-		" height_span_m=", absf(height_range.y - height_range.x),
+		" height_span_m=", measured_relief,
+		" slope_p95_degrees=", slope_p95,
+		" gentle_fraction=", gentle_fraction,
 		" texture_layers=", texture_count,
 		" saved_vegetation_transforms=", saved_vegetation_instances
 	)

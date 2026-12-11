@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless checks for tuning, pure movement math, scene boundaries, and world integration.
+## Headless physics checks for the player on the persisted Procedural Terrain Generator region.
 
 const PlayerController = preload("res://scripts/player/player_controller.gd")
 const CameraRig = preload("res://scripts/player/third_person_camera_rig.gd")
@@ -7,9 +7,11 @@ const MOVEMENT_CONFIG_PATH := "res://resources/player/default_player_movement.tr
 const PLAYER_SCENE_PATH := "res://scenes/player/player.tscn"
 const WORLD_SCENE_PATH := "res://scenes/world/world.tscn"
 const TERRAIN_EXTENSION_PATH := "res://addons/terrain_3d/terrain.gdextension"
+const SPAWN_X := 112.64
+const SPAWN_Z := 128.0
 
-var _assertion_count: int = 0
-var _failure_count: int = 0
+var _assertion_count := 0
+var _failure_count := 0
 
 
 func _initialize() -> void:
@@ -24,7 +26,7 @@ func _run() -> void:
 	await _test_world_composition_and_runtime_movement()
 
 	print(
-		"Player controller tests: %d assertions, %d failures."
+		"Player controller and terrain integration tests: %d assertions, %d failures."
 		% [_assertion_count, _failure_count]
 	)
 	quit(0 if _failure_count == 0 else 1)
@@ -38,6 +40,58 @@ func _expect(condition: bool, description: String) -> void:
 	printerr("FAIL: " + description)
 
 
+func _wait_physics_frames(frame_count: int) -> void:
+	for _frame in range(frame_count):
+		await physics_frame
+
+
+func _surface_height(data: Object, x: float, z: float) -> float:
+	return float(data.call("get_surface_height", Vector3(x, 0.0, z)))
+
+
+func _surface_slope_degrees(data: Object, x: float, z: float) -> float:
+	var normal: Vector3 = data.call("get_normal", Vector3(x, 0.0, z))
+	if not is_finite(normal.x) or not is_finite(normal.y) or not is_finite(normal.z):
+		return INF
+	if normal.length_squared() < 0.0001:
+		return INF
+	return rad_to_deg(acos(clampf(normal.normalized().dot(Vector3.UP), -1.0, 1.0)))
+
+
+func _place_player_on_surface(
+	player: CharacterBody3D,
+	data: Object,
+	x: float,
+	z: float,
+	clearance: float = 0.12
+) -> void:
+	var surface := _surface_height(data, x, z)
+	player.velocity = Vector3.ZERO
+	player.global_position = Vector3(x, surface + clearance, z)
+
+
+func _ground_error(player: CharacterBody3D, data: Object) -> float:
+	var surface := _surface_height(data, player.global_position.x, player.global_position.z)
+	return player.global_position.y - surface
+
+
+func _horizontal_distance(from: Vector3, to: Vector3) -> float:
+	return Vector2(to.x - from.x, to.z - from.z).length()
+
+
+func _release_movement_actions() -> void:
+	for action in [
+		"move_forward",
+		"move_backward",
+		"move_left",
+		"move_right",
+		"sprint",
+		"crouch",
+		"jump",
+	]:
+		Input.action_release(action)
+
+
 func _test_movement_configuration() -> void:
 	var config := ResourceLoader.load(MOVEMENT_CONFIG_PATH) as PlayerMovementConfig
 	_expect(config != null, "The default movement tuning resource must load.")
@@ -49,6 +103,8 @@ func _test_movement_configuration() -> void:
 	_expect(is_equal_approx(config.speed_for(false, true), 7.0), "Sprinting speed must use the configured value.")
 	_expect(is_equal_approx(config.speed_for(true, true), 2.2), "Crouching must take priority over sprinting.")
 	_expect(config.crouching_height < config.standing_height, "Crouch height must be lower than standing height.")
+	_expect(is_equal_approx(config.floor_snap_length, 0.35), "The configured floor snap distance must remain 0.35 m.")
+	_expect(is_equal_approx(config.step_height, 0.35), "The configured low-step allowance must remain 0.35 m.")
 
 
 func _test_horizontal_velocity_math() -> void:
@@ -142,8 +198,8 @@ func _test_player_scene_contract() -> void:
 
 
 func _test_world_composition_and_runtime_movement() -> void:
-	var extension_path := ProjectSettings.globalize_path(TERRAIN_EXTENSION_PATH)
 	if not ClassDB.class_exists("Terrain3D"):
+		var extension_path := ProjectSettings.globalize_path(TERRAIN_EXTENSION_PATH)
 		var load_status: int = GDExtensionManager.load_extension(extension_path)
 		_expect(
 			load_status == 0 or load_status == 2,
@@ -164,7 +220,7 @@ func _test_world_composition_and_runtime_movement() -> void:
 
 	root.add_child(world)
 	await process_frame
-	await physics_frame
+	await _wait_physics_frames(8)
 
 	var spawn_point := world.get_node_or_null("Actors/PlayerSpawnPoint") as Marker3D
 	var player := world.get_node_or_null("Actors/Player") as CharacterBody3D
@@ -177,6 +233,16 @@ func _test_world_composition_and_runtime_movement() -> void:
 		await process_frame
 		return
 
+	_expect(
+		int(terrain.get("collision_mode")) == 3,
+		"The validation region must generate Full/Game collision for every region at runtime."
+	)
+	_expect(
+		absf(spawn_point.global_position.x - SPAWN_X) < 0.01
+		and absf(spawn_point.global_position.z - SPAWN_Z) < 0.01,
+		"The spawn marker must sit at the center of the designated near-flat plain."
+	)
+
 	var terrain_data: Object = terrain.get("data") as Object
 	_expect(terrain_data != null, "The Terrain3D data resource must be available at runtime.")
 	if terrain_data == null:
@@ -184,49 +250,232 @@ func _test_world_composition_and_runtime_movement() -> void:
 		await process_frame
 		return
 
-	var expected_height: float = terrain_data.call("get_height", spawn_point.global_position)
-	_expect(is_finite(expected_height), "The selected spawn marker must lie inside the saved terrain data.")
+	var spawn_surface := _surface_height(terrain_data, SPAWN_X, SPAWN_Z)
+	var spawn_slope := _surface_slope_degrees(terrain_data, SPAWN_X, SPAWN_Z)
+	_expect(is_finite(spawn_surface), "The selected spawn marker must lie inside rendered Terrain3D surface data.")
+	_expect(spawn_slope <= 2.0, "The spawn marker must be inside the near-flat plain (<=2 degrees).")
+
+	var semi_flat_slope_a := _surface_slope_degrees(terrain_data, 199.68, 38.4)
+	var semi_flat_slope_b := _surface_slope_degrees(terrain_data, 199.68, 217.6)
+	_expect(semi_flat_slope_a <= 5.0, "The first semi-flat region must remain walkable (<=5 degrees).")
+	_expect(semi_flat_slope_b <= 5.0, "The second semi-flat region must remain walkable (<=5 degrees).")
+
+	for boundary_point in [
+		Vector2(1.0, 128.0),
+		Vector2(255.0, 128.0),
+		Vector2(128.0, 1.0),
+		Vector2(128.0, 255.0),
+	]:
+		_expect(
+			is_finite(_surface_height(terrain_data, boundary_point.x, boundary_point.y)),
+			"The saved terrain surface must be queryable near every region boundary."
+		)
 	_expect(
-		absf(player.global_position.y - (expected_height + 0.08)) < 0.1,
-		"Player spawn elevation must be derived from Terrain3D height data."
+		not is_finite(_surface_height(terrain_data, -1.0, 128.0))
+		and not is_finite(_surface_height(terrain_data, 257.0, 128.0)),
+		"Terrain height queries outside the saved region must be rejected."
 	)
 
-	for frame_index in range(12):
-		await physics_frame
-	var start_position := player.global_position
+	var expected_spawn_y := spawn_surface + player.movement_config.spawn_clearance
+	_expect(
+		absf(player.global_position.y - expected_spawn_y) < 0.12,
+		"Player spawn elevation must use Terrain3DData.get_surface_height()."
+	)
+
+	# Confirm that the Terrain3D Full/Game mesh exists in the physics space.
+	var ray_start := Vector3(SPAWN_X, spawn_surface + 8.0, SPAWN_Z)
+	var ray_end := Vector3(SPAWN_X, spawn_surface - 8.0, SPAWN_Z)
+	var ray_query := PhysicsRayQueryParameters3D.create(ray_start, ray_end, 1, [player.get_rid()])
+	ray_query.collide_with_areas = false
+	var ray_result: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(ray_query)
+	_expect(not ray_result.is_empty(), "A downward physics ray at spawn must hit the Terrain3D surface.")
+	if not ray_result.is_empty():
+		var ray_position: Vector3 = ray_result["position"]
+		_expect(
+			absf(ray_position.y - spawn_surface) < 0.15,
+			"Physics collision height must agree with the interpolated Terrain3D surface."
+		)
+
+	# Let gravity and floor snapping settle the capsule onto the rendered surface.
+	await _wait_physics_frames(30)
+	_expect(player.is_on_floor(), "The player must settle onto the Terrain3D floor without falling through.")
+	_expect(
+		absf(_ground_error(player, terrain_data)) < 0.14,
+		"The standing capsule ground-contact point must not float above or penetrate the terrain."
+	)
+
+	# Floor snapping must recover contact after a small downward-separated teleport.
+	player.global_position.y += 0.22
+	player.velocity = Vector3.ZERO
+	await _wait_physics_frames(8)
+	_expect(player.is_on_floor(), "Floor snap must reacquire the terrain from a 0.22 m separation.")
+	_expect(
+		absf(_ground_error(player, terrain_data)) < 0.14,
+		"Floor snap must restore the capsule contact point to the rendered terrain."
+	)
+
+	# Compare real physics movement at the same flat-ground start point.
+	var camera_rig := player.get_node("CameraRig") as ThirdPersonCameraRig
+	camera_rig.set("_yaw", 0.0)
+	camera_rig.call("_apply_orbit_rotation")
+	_place_player_on_surface(player, terrain_data, SPAWN_X, SPAWN_Z)
+	await _wait_physics_frames(12)
+	var walk_start := player.global_position
 	Input.action_press("move_forward")
-	for frame_index in range(30):
-		await physics_frame
+	await _wait_physics_frames(36)
 	Input.action_release("move_forward")
+	var walk_distance := _horizontal_distance(walk_start, player.global_position)
+	_expect(walk_distance > 0.5, "Forward walking input must move the player across the flat plain.")
+	_expect(player.is_on_floor(), "Walking across the plain must preserve ground contact.")
+
+	_place_player_on_surface(player, terrain_data, SPAWN_X, SPAWN_Z)
+	await _wait_physics_frames(12)
+	var sprint_start := player.global_position
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	await _wait_physics_frames(36)
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	var sprint_distance := _horizontal_distance(sprint_start, player.global_position)
+	_expect(sprint_distance > walk_distance * 1.2, "Sprinting must cover more ground than walking over the same frame interval.")
+	_expect(player.is_on_floor(), "Sprinting across the plain must preserve ground contact.")
+
+	# Jump must rise, then return to the surface under gravity.
+	_place_player_on_surface(player, terrain_data, SPAWN_X, SPAWN_Z)
+	await _wait_physics_frames(18)
+	var jump_start_y := player.global_position.y
+	Input.action_press("jump")
+	await physics_frame
+	Input.action_release("jump")
+	var jump_peak_y := player.global_position.y
+	for _frame in range(30):
+		await physics_frame
+		jump_peak_y = maxf(jump_peak_y, player.global_position.y)
+	_expect(jump_peak_y > jump_start_y + 0.35, "Jump input must lift the player clear of the terrain.")
+	await _wait_physics_frames(90)
+	_expect(player.is_on_floor(), "The player must land and regain floor contact after jumping.")
 	_expect(
-		player.global_position.z < start_position.z - 0.2,
-		"Camera-relative forward input must move the player through the physics runtime."
+		absf(_ground_error(player, terrain_data)) < 0.14,
+		"The player must settle at the terrain surface after landing."
 	)
 
+	# Crouch shrinks the physical collider and returns to standing when clear.
 	Input.action_press("crouch")
-	for frame_index in range(15):
-		await physics_frame
+	await _wait_physics_frames(18)
 	Input.action_release("crouch")
 	var player_collision := player.get_node("CollisionShape3D") as CollisionShape3D
 	var crouched_shape := player_collision.shape as CapsuleShape3D
-	_expect(
-		crouched_shape.height < 1.8,
-		"Crouch input must reduce the physical capsule height."
-	)
-	for frame_index in range(30):
-		await physics_frame
+	_expect(crouched_shape.height < 1.25, "Crouch input must reduce the physical capsule height.")
+	await _wait_physics_frames(30)
 	_expect(
 		crouched_shape.height > 1.75,
 		"The player must return to standing height when clearance is available."
 	)
+	_expect(player.is_on_floor(), "Crouching and standing must not lose terrain contact.")
 
-
+	# Exercise the explicit low-step helper against a temporary 0.24 m box.
+	_place_player_on_surface(player, terrain_data, SPAWN_X, SPAWN_Z)
+	await _wait_physics_frames(12)
+	var step_surface := _surface_height(terrain_data, SPAWN_X, SPAWN_Z)
+	var step_body := StaticBody3D.new()
+	step_body.name = "TemporaryPlayerStep"
+	step_body.collision_layer = 1
+	step_body.collision_mask = 1
+	var step_collision := CollisionShape3D.new()
+	var step_box := BoxShape3D.new()
+	step_box.size = Vector3(1.4, 0.30, 1.2)
+	step_collision.shape = step_box
+	step_collision.position.y = 0.15
+	step_body.add_child(step_collision)
+	step_body.position = Vector3(SPAWN_X, step_surface, SPAWN_Z - 1.0)
+	world.add_child(step_body)
+	await process_frame
+	await _wait_physics_frames(3)
+	Input.action_press("move_forward")
+	await _wait_physics_frames(25)
 	Input.action_release("move_forward")
-	Input.action_release("move_backward")
-	Input.action_release("move_left")
-	Input.action_release("move_right")
-	Input.action_release("sprint")
-	Input.action_release("crouch")
-	Input.action_release("jump")
+	_expect(player.global_position.z < SPAWN_Z - 0.8, "The player must traverse the low step rather than remain blocked.")
+	_expect(
+		player.global_position.y > step_surface + 0.12
+		and player.global_position.y < step_surface + 0.42,
+		"The configurable step assist must raise the capsule onto the 0.30 m step."
+	)
+	step_body.queue_free()
+	await process_frame
+	await _wait_physics_frames(30)
+	_place_player_on_surface(player, terrain_data, SPAWN_X, SPAWN_Z)
+	await _wait_physics_frames(15)
+
+	# Find a representative natural grade outside the designated near-flat core.
+	var slope_position := Vector3.ZERO
+	var best_slope := 6.0
+	for z in range(20, 237, 4):
+		for x in range(20, 237, 4):
+			var candidate_slope := _surface_slope_degrees(terrain_data, float(x), float(z))
+			if candidate_slope > best_slope and candidate_slope < 30.0:
+				best_slope = candidate_slope
+				slope_position = Vector3(float(x), 0.0, float(z))
+	var found_slope := best_slope > 6.0
+	_expect(found_slope, "The generated meadow must provide a representative natural slope between 6 and 30 degrees.")
+	if found_slope:
+		var slope_normal: Vector3 = terrain_data.call("get_normal", slope_position)
+		var downhill := Vector3(-slope_normal.x, 0.0, -slope_normal.z).normalized()
+		var camera_yaw := atan2(-downhill.x, -downhill.z)
+		camera_rig.set("_yaw", camera_yaw)
+		camera_rig.call("_apply_orbit_rotation")
+		_place_player_on_surface(player, terrain_data, slope_position.x, slope_position.z)
+		await _wait_physics_frames(18)
+		_expect(player.is_on_floor(), "The player must settle on the natural slope.")
+		var slope_start := player.global_position
+		Input.action_press("move_forward")
+		await _wait_physics_frames(25)
+		Input.action_release("move_forward")
+		_expect(
+			_horizontal_distance(slope_start, player.global_position) > 0.35,
+			"The player must traverse the representative natural slope."
+		)
+		_expect(player.is_on_floor(), "Walking downhill must retain floor contact.")
+		_expect(
+			absf(_ground_error(player, terrain_data)) < 0.18,
+			"Floor snap must keep the player attached to the uneven terrain while moving downhill."
+		)
+
+	# Force an obstruction along the SpringArm3D camera path and verify recovery.
+	camera_rig.set("_yaw", 0.0)
+	camera_rig.call("_apply_orbit_rotation")
+	_place_player_on_surface(player, terrain_data, SPAWN_X, SPAWN_Z)
+	await _wait_physics_frames(18)
+	var spring_arm := player.get_node("CameraRig/SpringArm3D") as SpringArm3D
+	var camera := spring_arm.get_node("Camera3D") as Camera3D
+	var unobstructed_length := spring_arm.get_hit_length()
+	var arm_start := spring_arm.global_position
+	var arm_end := camera.global_position
+	var obstruction := StaticBody3D.new()
+	obstruction.name = "TemporaryCameraObstruction"
+	obstruction.collision_layer = 1
+	obstruction.collision_mask = 1
+	var obstruction_collision := CollisionShape3D.new()
+	var obstruction_box := BoxShape3D.new()
+	obstruction_box.size = Vector3(1.4, 1.4, 1.4)
+	obstruction_collision.shape = obstruction_box
+	obstruction.add_child(obstruction_collision)
+	obstruction.global_position = arm_start.lerp(arm_end, 0.5)
+	world.add_child(obstruction)
+	await process_frame
+	await _wait_physics_frames(4)
+	var obstructed_length := spring_arm.get_hit_length()
+	_expect(
+		obstructed_length < unobstructed_length - 0.25,
+		"SpringArm3D must shorten when a world collider blocks the camera path."
+	)
+	obstruction.queue_free()
+	await process_frame
+	await _wait_physics_frames(6)
+	_expect(
+		spring_arm.get_hit_length() > obstructed_length + 0.5,
+		"SpringArm3D must restore camera distance after the obstruction is removed."
+	)
+
+	_release_movement_actions()
 	world.queue_free()
 	await process_frame

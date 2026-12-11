@@ -156,15 +156,20 @@ jobs:
           trap restore_project EXIT
 
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           project = Path("project.godot")
           text = project.read_text(encoding="utf-8")
-          needle = '"res://addons/terrain_3d/plugin.cfg")'
-          replacement = '"res://addons/terrain_3d/plugin.cfg", "res://addons/proton_scatter/plugin.cfg")'
-          if needle not in text:
-              raise SystemExit("Could not locate the Terrain3D enabled-plugin list.")
-          project.write_text(text.replace(needle, replacement, 1), encoding="utf-8")
+          match = re.search(r"(?m)^(enabled=PackedStringArray\()(.*)(\))$", text)
+          if match is None:
+              raise SystemExit("Could not locate the enabled editor-plugin list.")
+          plugin_paths = re.findall(r'"([^"]+)"', match.group(2))
+          proton_path = "res://addons/proton_scatter/plugin.cfg"
+          if proton_path not in plugin_paths:
+              updated_line = match.group(1) + match.group(2).rstrip() + ', "' + proton_path + '"' + match.group(3)
+              text = text[:match.start()] + updated_line + text[match.end():]
+              project.write_text(text, encoding="utf-8")
           PY
 
           set +e

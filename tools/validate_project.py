@@ -40,6 +40,8 @@ REQUIRED_PATHS = (
     ROOT / "addons/world_region_builder/plugin.cfg",
     ROOT / "addons/world_region_builder/plugin.gd",
     ROOT / "addons/world_region_builder/region_builder_core.gd",
+    ROOT / "addons/procedural_terrain_generator/plugin.cfg",
+    ROOT / "docs/procedural_terrain_generator.md",
     ROOT / "docs/architecture.md",
     ROOT / "docs/addons.md",
     ROOT / "docs/world_regions.md",
@@ -132,6 +134,7 @@ def main() -> int:
 
     plugin_path = "res://addons/world_region_builder/plugin.cfg"
     terrain_plugin_path = "res://addons/terrain_3d/plugin.cfg"
+    procedural_terrain_plugin_path = "res://addons/procedural_terrain_generator/plugin.cfg"
     enabled_plugins = re.search(
         r"^enabled=PackedStringArray\((.*?)\)$",
         project_text,
@@ -141,6 +144,8 @@ def main() -> int:
         return fail("World Region Builder is not enabled in project.godot.")
     if terrain_plugin_path not in enabled_plugins.group(1):
         return fail("Terrain3D is not enabled in project.godot.")
+    if procedural_terrain_plugin_path not in enabled_plugins.group(1):
+        return fail("Procedural Terrain Generator is not enabled in project.godot.")
 
     input_error = validate_input_actions(project_text)
     if input_error is not None:
@@ -164,6 +169,8 @@ def main() -> int:
         return fail("The validation region is missing its external Terrain3D asset list.")
     if 'path="res://resources/terrain/validation_meadow/material.tres"' not in terrain_scene:
         return fail("The validation region is missing its external Terrain3D material.")
+    if not re.search(r"(?m)^collision_mode\s*=\s*3$", terrain_scene):
+        return fail("The validation region must use Terrain3D Full/Game collision mode.")
 
     terrain_data_directory = ROOT / "resources/terrain/validation_meadow/data"
     if not terrain_data_directory.is_dir() or not any(terrain_data_directory.iterdir()):
@@ -176,6 +183,8 @@ def main() -> int:
         return fail("The main world scene does not instance the player scene.")
     if 'name="Actors"' not in world_scene or 'name="PlayerSpawnPoint"' not in world_scene:
         return fail("The main world scene is missing the Actors container or spawn marker.")
+    if 'position = Vector3(112.64, 0, 128)' not in world_scene:
+        return fail("PlayerSpawnPoint must be centered in the designated near-flat meadow.")
 
     region_template = (
         ROOT / "scenes/world/regions/region_template.tscn"
@@ -219,6 +228,8 @@ def main() -> int:
             return fail(f"The player controller does not use the {action} Input Map action.")
     if "_try_step_up(" not in controller_script or "step_height" not in controller_script:
         return fail("The player controller is missing its configurable low-step handling.")
+    if 'get_surface_height' not in controller_script:
+        return fail("Player spawn height must use Terrain3D rendered surface height.")
 
     camera_script = (ROOT / "scripts/player/third_person_camera_rig.gd").read_text(
         encoding="utf-8"
@@ -246,7 +257,7 @@ def main() -> int:
     print(f"Main scene: {main_scene}")
     print(f"Scenes checked: {len(scene_files)}")
     print(f"Input actions checked: {len(REQUIRED_INPUT_ACTIONS)}")
-    print("Terrain3D validation scene and persisted data are present.")
+    print("Terrain3D validation scene, persisted data, and Full/Game collision are present.")
     print("Player scene, controller, low-step helper, tuning resource, spawn marker, and camera rig are present.")
     print("Project text is English-only.")
     return 0

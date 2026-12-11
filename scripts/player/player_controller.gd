@@ -230,7 +230,7 @@ func _place_at_spawn() -> void:
 		return
 
 	var spawn_position := spawn_point.global_position
-	var surface_height: float = terrain_data.call("get_height", spawn_position)
+	var surface_height: float = terrain_data.call("get_surface_height", spawn_position)
 	if not is_finite(surface_height):
 		push_error("PlayerSpawnPoint is outside valid Terrain3D height data.")
 		return

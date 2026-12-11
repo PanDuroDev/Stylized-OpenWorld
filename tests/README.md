@@ -25,7 +25,7 @@ The suites cover:
 - Terrain3D native class registration, instantiation, and reported 1.1.0 version.
 - The committed validation region's persisted Terrain3D data, controlled 8–12 m relief, p95/gentle-slope limits, two texture layers, and loaded foliage-instancer records.
 - Procedural generator determinism, seed variation, finite samples, controlled relief and slopes, near-flat/semi-flat coverage, largest connected landform components, per-area maximum/p95 slopes, local extrema, adjacent-region border consistency, and before/after heightfield plus landform/slope diagnostics.
-- Player movement tuning, speed selection, deterministic acceleration/deceleration and vertical movement calculations, camera pitch limits, player scene node contracts, Terrain3D-derived spawn height, and headless physics interaction with the saved validation terrain.
+- Player movement tuning, deterministic movement helpers, camera pitch limits, player scene contracts, near-flat/semi-flat terrain grades, in-region and out-of-region boundary queries, rendered-surface spawn placement, Terrain3D physics raycast, grounded contact/floor snapping, walk-versus-sprint travel, jump/landing, crouch/stand, low-step traversal, movement on a natural slope, and SpringArm3D obstruction/recovery.
 
 The procedural visual diagnostics write heightfield-before/after, slope, and top-down landform-classification PNGs to artifacts/. Green identifies the near-flat plain, blue the semi-flat areas, and dark pixels the surrounding terrain.
 
@@ -51,8 +51,8 @@ Automated headless checks do not replace visual editor verification or interacti
 
 1. Confirm the World Region Builder, Terrain3D, and Procedural Terrain Generator docks load without errors.
 2. Open scenes/world/world.tscn; verify validation_meadow appears under Regions and the player appears under Actors at the designated spawn point.
-3. Open validation_meadow.tscn; inspect the near-flat plain, two semi-flat areas, surrounding undulating terrain, material layers, and region boundaries.
-4. Run the main scene and verify the player spawns on the terrain without falling through, floating, or intersecting the surface.
+3. Open validation_meadow.tscn; inspect the near-flat plain, two semi-flat areas, surrounding undulating terrain, material layers, region boundaries, and Full/Game collision mode.
+4. Run the main scene and verify the player spawns near the center of the near-flat plain, on the rendered Terrain3D surface, without falling through, floating, or intersecting the surface.
 5. Walk and sprint across the near-flat plain, semi-flat benches, and surrounding uneven terrain. Check floor snapping, slope handling, and step assistance.
 6. Test jumping and crouching on flat and sloped ground, including return to standing height.
 7. Test SpringArm3D obstruction against the terrain and a nearby structure; confirm camera distance recovers after the obstruction is cleared.

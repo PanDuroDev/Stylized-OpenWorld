@@ -1,5 +1,8 @@
 extends SceneTree
-## Confirms that the pinned native Terrain3D extension is loaded by Godot.
+## Explicitly loads and verifies the pinned native Terrain3D GDExtension.
+## This avoids relying on editor-import cache state in a headless --script run.
+
+const EXTENSION_PATH := "res://addons/terrain_3d/terrain.gdextension"
 
 
 func _initialize() -> void:
@@ -7,6 +10,14 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var absolute_extension_path := ProjectSettings.globalize_path(EXTENSION_PATH)
+	if not GDExtensionManager.is_extension_loaded(absolute_extension_path):
+		var load_status: int = GDExtensionManager.load_extension(absolute_extension_path)
+		if load_status != 0 and load_status != 2:
+			push_error("Could not load Terrain3D GDExtension. Load status: " + str(load_status))
+			quit(1)
+			return
+
 	for class_name_to_check in [
 		"Terrain3D",
 		"Terrain3DData",
@@ -15,6 +26,7 @@ func _run() -> void:
 		"Terrain3DTextureAsset",
 		"Terrain3DMeshAsset",
 		"Terrain3DInstancer",
+		"Terrain3DRegion",
 	]:
 		if not ClassDB.class_exists(class_name_to_check):
 			push_error("Terrain3D native class is not registered: " + class_name_to_check)
@@ -26,7 +38,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	var terrain: Terrain3D = ClassDB.instantiate("Terrain3D") as Terrain3D
+	var terrain: Object = ClassDB.instantiate("Terrain3D")
 	if terrain == null:
 		push_error("Terrain3D native extension failed to instantiate its main class.")
 		quit(1)
@@ -40,5 +52,5 @@ func _run() -> void:
 		return
 
 	terrain.free()
-	print("PASS: Terrain3D 1.1.0 native GDExtension registered and instantiated.")
+	print("PASS: Terrain3D 1.1.0 native GDExtension loaded, registered, and instantiated.")
 	quit(0)

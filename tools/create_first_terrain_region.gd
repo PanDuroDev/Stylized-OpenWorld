@@ -3,6 +3,7 @@ extends SceneTree
 ## Run after installing Terrain3D 1.1.0:
 ## godot --headless --path . --script res://tools/create_first_terrain_region.gd
 
+const EXTENSION_PATH := "res://addons/terrain_3d/terrain.gdextension"
 const TEMPLATE_PATH := "res://scenes/world/regions/region_template.tscn"
 const REGION_SCENE_PATH := "res://scenes/world/regions/validation_meadow.tscn"
 const TERRAIN_RESOURCE_ROOT := "res://resources/terrain/validation_meadow"
@@ -26,8 +27,15 @@ func _initialize() -> void:
 
 
 func _generate() -> void:
+	var absolute_extension_path := ProjectSettings.globalize_path(EXTENSION_PATH)
+	if not GDExtensionManager.is_extension_loaded(absolute_extension_path):
+		var load_status: int = GDExtensionManager.load_extension(absolute_extension_path)
+		if load_status != 0 and load_status != 2:
+			_fail("Could not load Terrain3D 1.1.0 GDExtension. Load status: " + str(load_status))
+			return
+
 	if not ClassDB.class_exists("Terrain3D") or not ClassDB.can_instantiate("Terrain3D"):
-		_fail("Terrain3D is unavailable. Install the pinned Terrain3D 1.1.0 package first.")
+		_fail("Terrain3D 1.1.0 is unavailable. Install the pinned add-on first.")
 		return
 
 	if FileAccess.file_exists(REGION_SCENE_PATH):
@@ -49,7 +57,6 @@ func _generate() -> void:
 		return
 
 	region_root.name = "ValidationMeadow"
-
 	_owns_resource_directory = true
 	var directory_error := DirAccess.make_dir_recursive_absolute(
 		ProjectSettings.globalize_path(DATA_DIRECTORY)
@@ -59,18 +66,31 @@ func _generate() -> void:
 		_fail("Could not create the terrain resource directory: " + error_string(directory_error))
 		return
 
-	var terrain := Terrain3D.new()
-	terrain.name = "Terrain3D"
-	terrain.region_size = REGION_SIZE
-	terrain.vertex_spacing = 1.0
-	terrain.free_editor_textures = false
-	terrain.data_directory = DATA_DIRECTORY
-	region_root.get_node("TerrainRoot").add_child(terrain, true)
-	terrain.owner = region_root
+	var terrain: Object = ClassDB.instantiate("Terrain3D")
+	if terrain == null:
+		region_root.free()
+		_fail("Terrain3D could not be instantiated.")
+		return
+	terrain.set("region_size", REGION_SIZE)
+	terrain.set("vertex_spacing", 1.0)
+	terrain.set("free_editor_textures", false)
+	terrain.set("data_directory", DATA_DIRECTORY)
+	var terrain_node: Node = terrain as Node
+	terrain_node.name = "Terrain3D"
+	region_root.get_node("TerrainRoot").add_child(terrain_node, true)
+	terrain_node.owner = region_root
 
 	root.add_child(region_root)
 	current_scene = region_root
 	await process_frame
+
+	var assets: Object = terrain.get("assets") as Object
+	var material: Object = terrain.get("material") as Object
+	var data: Object = terrain.get("data") as Object
+	var instancer: Object = terrain.get("instancer") as Object
+	if assets == null or material == null or data == null or instancer == null:
+		_fail("Terrain3D did not initialize its assets, material, data, or instancer objects.")
+		return
 
 	var grass_asset := _create_texture_asset(
 		"Meadow Grass",
@@ -81,8 +101,8 @@ func _generate() -> void:
 	)
 	if grass_asset == null:
 		return
+	grass_asset.set("uv_scale", 0.055)
 
-	grass_asset.uv_scale = 0.055
 	var soil_asset := _create_texture_asset(
 		"Warm Exposed Soil",
 		Color(0.47, 0.34, 0.22, 1.0),
@@ -92,34 +112,45 @@ func _generate() -> void:
 	)
 	if soil_asset == null:
 		return
+	soil_asset.set("uv_scale", 0.045)
 
-	soil_asset.uv_scale = 0.045
-	terrain.assets.set_texture_asset(0, grass_asset)
-	terrain.assets.set_texture_asset(1, soil_asset)
+	assets.call("set_texture_asset", 0, grass_asset)
+	assets.call("set_texture_asset", 1, soil_asset)
 
-	var foliage_asset := Terrain3DMeshAsset.new()
-	foliage_asset.name = "Meadow Tuft Placeholder"
-	foliage_asset.set_generated_type(Terrain3DMeshAsset.TYPE_TEXTURE_CARD)
-	foliage_asset.generated_size = Vector2(1.25, 1.9)
-	foliage_asset.height_offset = 0.85
-	foliage_asset.lod0_range = 96.0
-	foliage_asset.material_override.albedo_color = Color(0.37, 0.57, 0.28, 1.0)
-	terrain.assets.set_mesh_asset(0, foliage_asset)
+	var foliage_asset: Object = ClassDB.instantiate("Terrain3DMeshAsset")
+	if foliage_asset == null:
+		_fail("Terrain3DMeshAsset could not be instantiated.")
+		return
+	foliage_asset.set("name", "Meadow Tuft Placeholder")
+	foliage_asset.set(
+		"generated_type",
+		ClassDB.class_get_integer_constant("Terrain3DMeshAsset", "TYPE_TEXTURE_CARD")
+	)
+	foliage_asset.set("generated_size", Vector2(1.25, 1.9))
+	foliage_asset.set("height_offset", 0.85)
+	foliage_asset.set("lod0_range", 96.0)
+	var foliage_material := StandardMaterial3D.new()
+	foliage_material.albedo_color = Color(0.37, 0.57, 0.28, 1.0)
+	foliage_material.roughness = 0.92
+	foliage_asset.set("material_override", foliage_material)
+	assets.call("set_mesh_asset", 0, foliage_asset)
 
-	var assets_error: Error = terrain.assets.save(ASSETS_PATH)
+	var assets_error: Error = assets.call("save", ASSETS_PATH)
 	if assets_error != OK:
 		_fail("Could not save Terrain3D assets: " + error_string(assets_error))
 		return
-	terrain.assets.take_over_path(ASSETS_PATH)
 
-	terrain.material.world_background = Terrain3DMaterial.NONE
-	terrain.material.auto_shader_enabled = false
-	terrain.material.set_shader_param("blend_sharpness", 0.94)
-	var material_error: Error = ResourceSaver.save(terrain.material, MATERIAL_PATH)
+	material.set(
+		"world_background",
+		ClassDB.class_get_integer_constant("Terrain3DMaterial", "NONE")
+	)
+	material.set("auto_shader_enabled", false)
+	material.call("set_shader_param", "blend_sharpness", 0.94)
+	var material_resource: Resource = material as Resource
+	var material_error: Error = ResourceSaver.save(material_resource, MATERIAL_PATH)
 	if material_error != OK:
 		_fail("Could not save the Terrain3D material: " + error_string(material_error))
 		return
-	terrain.material.take_over_path(MATERIAL_PATH)
 
 	var height_map := _create_height_map()
 	var control_map := Image.create_empty(
@@ -131,34 +162,35 @@ func _generate() -> void:
 	control_map.fill(Color(0.0, 0.0, 0.0, 0.0))
 
 	# One 256 m region aligned to the world-grid origin at (0, 0).
-	terrain.data.import_images(
+	data.call(
+		"import_images",
 		[height_map, control_map, null],
 		Vector3.ZERO,
 		0.0,
 		24.0
 	)
-	_paint_two_layer_control_map(terrain)
-	terrain.data.calc_height_range(true)
+	_paint_two_layer_control_map(data)
+	data.call("calc_height_range", true)
 
 	var foliage_transforms: Array[Transform3D] = []
 	for z in range(64, 193, 16):
 		for x in range(64, 193, 16):
 			var position := Vector3(float(x), 0.0, float(z))
-			position.y = terrain.data.get_surface_height(position)
+			position.y = float(data.call("get_surface_height", position))
 			var variation := float((x * 13 + z * 7) % 31) / 31.0
 			var scale := 0.78 + variation * 0.42
 			var yaw := deg_to_rad(float((x * 5 + z * 11) % 360))
 			var basis := Basis().rotated(Vector3.UP, yaw).scaled(Vector3.ONE * scale)
 			foliage_transforms.append(Transform3D(basis, position))
 
-	terrain.instancer.add_transforms(0, foliage_transforms)
-	terrain.data.save_directory(DATA_DIRECTORY)
+	instancer.call("add_transforms", 0, foliage_transforms)
+	data.call("save_directory", DATA_DIRECTORY)
 
 	if not _directory_has_resource(DATA_DIRECTORY):
 		_fail("Terrain3D did not write any region data files.")
 		return
 
-	_add_scale_marker(region_root, terrain, Vector3(145.0, 0.0, 128.0))
+	_add_scale_marker(region_root, data, Vector3(145.0, 0.0, 128.0))
 
 	var packed_scene := PackedScene.new()
 	var pack_error: Error = packed_scene.pack(region_root)
@@ -170,12 +202,15 @@ func _generate() -> void:
 	if scene_error != OK:
 		_fail("Could not save the validation region scene: " + error_string(scene_error))
 		return
+	_owns_scene_file = true
 
+	var height_range: Vector2 = data.call("get_height_range")
 	print(
 		"GENERATED_TERRAIN_REGION name=validation_meadow dimensions=256x256m ",
-		"region_count=", terrain.data.get_region_count(),
-		"texture_layers=2 vegetation_instances=", foliage_transforms.size(),
-		"height_span_m=", absf(terrain.data.get_height_range().y - terrain.data.get_height_range().x)
+		"region_count=", data.call("get_region_count"),
+		"texture_layers=", assets.call("get_texture_count"),
+		"vegetation_instances=", foliage_transforms.size(),
+		"height_span_m=", absf(height_range.y - height_range.x)
 	)
 	print("Generated scene: ", REGION_SCENE_PATH)
 	print("Generated data directory: ", DATA_DIRECTORY)
@@ -210,7 +245,7 @@ func _create_height_map() -> Image:
 	return image
 
 
-func _paint_two_layer_control_map(terrain: Terrain3D) -> void:
+func _paint_two_layer_control_map(data: Object) -> void:
 	var edge_noise := FastNoiseLite.new()
 	edge_noise.seed = 20261213
 	edge_noise.frequency = 0.045
@@ -221,12 +256,17 @@ func _paint_two_layer_control_map(terrain: Terrain3D) -> void:
 			var distance := Vector2(float(x) - 128.0, float(z) - 128.0).length()
 			var edge_variation := edge_noise.get_noise_2d(float(x), float(z)) * 0.08
 			var soil_blend := clampf((distance - 68.0) / 42.0 + edge_variation, 0.0, 1.0)
-			terrain.data.set_control_base_id(position, 0)
-			terrain.data.set_control_overlay_id(position, 1)
-			terrain.data.set_control_blend(position, soil_blend)
-			terrain.data.set_control_auto(position, false)
+			data.call("set_control_base_id", position, 0)
+			data.call("set_control_overlay_id", position, 1)
+			data.call("set_control_blend", position, soil_blend)
+			data.call("set_control_auto", position, false)
 
-	terrain.data.update_maps(Terrain3DRegion.TYPE_CONTROL, true, false)
+	data.call(
+		"update_maps",
+		ClassDB.class_get_integer_constant("Terrain3DRegion", "TYPE_CONTROL"),
+		true,
+		false
+	)
 
 
 func _create_texture_asset(
@@ -235,7 +275,7 @@ func _create_texture_asset(
 	seed_value: int,
 	albedo_path: String,
 	normal_path: String
-) -> Terrain3DTextureAsset:
+) -> Object:
 	var albedo_noise := FastNoiseLite.new()
 	albedo_noise.seed = seed_value
 	albedo_noise.frequency = 0.075
@@ -275,11 +315,14 @@ func _create_texture_asset(
 	if albedo_texture == null or normal_texture == null:
 		return null
 
-	var asset := Terrain3DTextureAsset.new()
-	asset.name = asset_name
-	asset.albedo_texture = albedo_texture
-	asset.normal_texture = normal_texture
-	asset.roughness = 0.88
+	var asset: Object = ClassDB.instantiate("Terrain3DTextureAsset")
+	if asset == null:
+		_fail("Terrain3DTextureAsset could not be instantiated.")
+		return null
+	asset.set("name", asset_name)
+	asset.set("albedo_texture", albedo_texture)
+	asset.set("normal_texture", normal_texture)
+	asset.set("roughness", 0.88)
 	return asset
 
 
@@ -297,7 +340,7 @@ func _save_image_texture(image: Image, path: String) -> Texture2D:
 	return saved_texture
 
 
-func _add_scale_marker(region_root: Node3D, terrain: Terrain3D, position: Vector3) -> void:
+func _add_scale_marker(region_root: Node3D, data: Object, position: Vector3) -> void:
 	var marker := MeshInstance3D.new()
 	marker.name = "ScaleMarker"
 	var marker_mesh := SphereMesh.new()
@@ -310,7 +353,7 @@ func _add_scale_marker(region_root: Node3D, terrain: Terrain3D, position: Vector
 	marker_material.roughness = 0.92
 	marker.material_override = marker_material
 
-	position.y = terrain.data.get_surface_height(position) + 0.65
+	position.y = float(data.call("get_surface_height", position)) + 0.65
 	marker.position = position
 	region_root.get_node("PropsRoot").add_child(marker)
 	marker.owner = region_root

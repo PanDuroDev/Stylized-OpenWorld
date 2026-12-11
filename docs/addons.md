@@ -4,23 +4,10 @@
 
 - **Version:** 1.0.0.
 - **Location:** addons/world_region_builder/.
-- **License:** Original project code; no third-party plugin code is copied.
-- **Godot compatibility:** Built against Godot 4.8 EditorPlugin APIs.
-- **Status:** Enabled by default through project.godot.
+- **Compatibility target:** Godot 4.8 EditorPlugin APIs.
+- **Status:** Enabled in the project.
 
-This small in-house editor plugin provides a dock for repetitive world-authoring tasks:
-
-- Create a new region scene from scenes/world/regions/region_template.tscn.
-- Accept only safe lowercase snake_case names and reject names that can escape the regions directory.
-- Preserve existing files and directories; never overwrite an existing destination.
-- Save to a temporary scene first, reload it, and rename it into its final location only after a successful save.
-- Refresh the editor filesystem and open the new scene only after finalization and reload succeed.
-- Open the main world scene or the region template with explicit load-failure status.
-- Validate the active scene's Regions container type and each direct region child's type, including empty containers.
-
-The plugin's testable logic lives in addons/world_region_builder/region_builder_core.gd. The Godot headless harness covers naming, collision, template validation, and scene validation. Dock and EditorInterface interactions still require the manual Godot 4.8 desktop-editor checklist in tests/README.md.
-
-It creates scene files only. It does not generate terrain, alter existing scenes, or add gameplay systems.
+The dock creates region scenes from the shared template, opens project scenes, and validates the active scene's Regions container. Its testable logic is in region_builder_core.gd; see tests/README.md for automatic and manual coverage.
 
 ## Terrain3D
 
@@ -28,47 +15,46 @@ It creates scene files only. It does not generate terrain, alter existing scenes
 - **Source:** https://github.com/TokisanGames/Terrain3D
 - **Release:** https://github.com/TokisanGames/Terrain3D/releases/tag/v1.1.0-stable
 - **License:** MIT.
-- **License text:** https://github.com/TokisanGames/Terrain3D/blob/v1.1.0-stable/LICENSE.txt
-- **Installation:** Downloaded locally by tools/setup_editor_addons.py.
-- **Compatibility:** The upstream release notes list Godot 4.5 through 4.8+.
+- **Compatibility:** Upstream 1.1.0 release supports Godot 4.5 through 4.8+.
+- **Status:** Primary terrain authoring dependency; enabled in project.godot.
 
-Terrain3D is the primary terrain authoring dependency. It provides editable large-scale terrain, texture layers, LOD, heightmap import, foliage instancing, and an ocean mesh workflow.
-
-Terrain3D is a native GDExtension and its release contains platform-specific binaries. The full release is not stored in this repository. The setup script downloads the official release archive and verifies its pinned SHA-256 digest before extracting the add-on. It validates all archive paths and required descriptor files, stages a complete replacement beside the destination, and swaps it into place only after staging succeeds. A failed verification or staging operation leaves the previous installation untouched.
-
-Install:
+Install the official pinned package before opening the project:
 
     python tools/setup_editor_addons.py --only terrain3d
 
-Then enable Terrain3D in Project > Project Settings > Plugins.
+Terrain3D is a native GDExtension and editor plugin. The setup script verifies the official release archive SHA-256, validates all archive entries and required descriptors, and stages replacement safely. It also applies a small local compatibility correction to Terrain3D 1.1.0's `DoubleSlider` editor UI: Godot 4.8 renamed the display-scale settings to `interface/editor/appearance/display_scale` and `interface/editor/appearance/custom_display_scale`, while the pinned release still reads the old paths. This avoids a nil-to-int script error when the plugin initializes in a fresh Godot 4.8 editor profile. The upstream archive itself is still pinned and hash-verified; the correction is applied only to the local ignored add-on copy. Platform-specific native binaries remain local and are not stored in Git.
+
+The project enables res://addons/terrain_3d/plugin.cfg. The dedicated CI check verifies that native classes are registered, the Terrain3D class can be instantiated, and the reported version starts with 1.1.0. The CI editor-import step checks the plugin integration, and the region test checks that saved terrain data and instancer resources load. These checks do not replace visual inspection in the desktop editor on each developer's target GPU.
 
 ## ProtonScatter (Optional)
 
 - **Pinned commit:** 7198cc00078ebde61307578137c3f35223c6e438.
 - **Source:** https://github.com/HungryProton/scatter
 - **License:** MIT.
-- **Compatibility:** The upstream README describes the add-on as a Godot 4 plugin but does not publish an explicit Godot 4.8 compatibility matrix.
+- **Status:** Optional and disabled in the project.
 
-ProtonScatter provides non-destructive procedural placement of packed scenes using shape and modifier rules. It is useful for general props and set dressing. Terrain3D already provides its own foliage instancer, so ProtonScatter should not be used to duplicate basic terrain vegetation work.
+The upstream project describes Godot 4 support but does not publish a Godot 4.8 compatibility matrix. The CI workflow installs this pinned revision and attempts a separate headless editor-plugin import on Godot 4.8 stable. The result is written to the workflow summary and recorded in the pull request. A failed or inconclusive check does not fail the core project workflow; ProtonScatter remains disabled and optional.
 
-Install:
+Terrain3D already provides foliage instancing for the current use case. Do not introduce ProtonScatter to duplicate that responsibility. Use it only for general packed-scene placement after compatibility is demonstrated in the actual desktop editor build.
+
+Install it only for evaluation:
 
     python tools/setup_editor_addons.py --only proton-scatter
 
-The setup script validates the ZIP archive paths and required plugin descriptor, then stages and swaps the installed folder without deleting a working copy before the replacement is ready. Enable it manually only after checking the editor output and testing it in the target Godot 4.8 build.
+## Validation
 
-## Testing Framework
-
-Run the setup-script tests with:
+Run the setup-script tests:
 
     python3 -m unittest discover -s tests -p "test_*.py" -v
 
-Run the region-builder tests with:
+Run the Godot headless checks:
 
     godot --headless --path . --script res://tests/godot/region_builder_tests.gd
+    godot --headless --path . --script res://tests/godot/terrain3d_extension_tests.gd
+    godot --headless --path . --script res://tests/godot/terrain3d_region_tests.gd
 
-GitHub Actions runs both suites, the enabled-plugin headless editor import, and main-scene startup. The manual EditorInterface verification checklist is documented in tests/README.md.
+GitHub Actions performs the native Terrain3D class/version check, enabled-plugin editor import, region data test, main-scene startup, and separate optional ProtonScatter compatibility evaluation.
 
 ## Physics
 
-Godot includes Jolt Physics as a built-in 3D physics engine. The project selects the built-in Jolt engine in project settings; no external Jolt plugin is required.
+Godot includes Jolt Physics as a built-in 3D physics engine. The project selects the built-in Jolt engine; no external Jolt plugin is required.

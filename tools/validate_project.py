@@ -35,16 +35,29 @@ FORBIDDEN_PLAYER_FILES = (
 )
 REQUIRED_PATHS = (
     ROOT / "scenes/world/regions/region_template.tscn",
+    ROOT / "scenes/world/regions/validation_meadow.tscn",
     ROOT / "addons/world_region_builder/plugin.cfg",
     ROOT / "addons/world_region_builder/plugin.gd",
     ROOT / "addons/world_region_builder/region_builder_core.gd",
     ROOT / "docs/architecture.md",
     ROOT / "docs/addons.md",
+    ROOT / "docs/world_regions.md",
+    ROOT / "docs/performance_baseline.md",
+    ROOT / "docs/roadmap.md",
     ROOT / "docs/input_map.md",
     ROOT / "tools/setup_editor_addons.py",
+    ROOT / "tools/create_first_terrain_region.gd",
     ROOT / "tools/validate_project.py",
     ROOT / "tests/test_setup_editor_addons.py",
     ROOT / "tests/godot/region_builder_tests.gd",
+    ROOT / "tests/godot/terrain3d_extension_tests.gd",
+    ROOT / "tests/godot/terrain3d_region_tests.gd",
+    ROOT / "resources/terrain/validation_meadow/assets.tres",
+    ROOT / "resources/terrain/validation_meadow/material.tres",
+    ROOT / "resources/terrain/validation_meadow/grass_albedo.tres",
+    ROOT / "resources/terrain/validation_meadow/grass_normal.tres",
+    ROOT / "resources/terrain/validation_meadow/soil_albedo.tres",
+    ROOT / "resources/terrain/validation_meadow/soil_normal.tres",
     ROOT / "AGENTS.md",
     ROOT / "ASSET_LICENSES.md",
 )
@@ -115,8 +128,16 @@ def main() -> int:
         return fail("The built-in Jolt Physics backend is not selected.")
 
     plugin_path = "res://addons/world_region_builder/plugin.cfg"
-    if f'enabled=PackedStringArray("{plugin_path}")' not in project_text:
+    terrain_plugin_path = "res://addons/terrain_3d/plugin.cfg"
+    enabled_plugins = re.search(
+        r'^enabled=PackedStringArray\((.*?)\)$',
+        project_text,
+        flags=re.MULTILINE,
+    )
+    if enabled_plugins is None or plugin_path not in enabled_plugins.group(1):
         return fail("World Region Builder is not enabled in project.godot.")
+    if terrain_plugin_path not in enabled_plugins.group(1):
+        return fail("Terrain3D is not enabled in project.godot.")
 
     input_error = validate_input_actions(project_text)
     if input_error is not None:
@@ -138,6 +159,23 @@ def main() -> int:
     )
     if 'name="World Region Builder"' not in plugin_config:
         return fail("World Region Builder plugin metadata is missing its name.")
+
+    terrain_scene_path = ROOT / "scenes/world/regions/validation_meadow.tscn"
+    terrain_scene = terrain_scene_path.read_text(encoding="utf-8")
+    if 'type="Terrain3D"' not in terrain_scene:
+        return fail("The validation region does not contain a real Terrain3D node.")
+    if 'path="res://resources/terrain/validation_meadow/assets.tres"' not in terrain_scene:
+        return fail("The validation region is missing its external Terrain3D asset list.")
+    if 'path="res://resources/terrain/validation_meadow/material.tres"' not in terrain_scene:
+        return fail("The validation region is missing its external Terrain3D material.")
+
+    terrain_data_directory = ROOT / "resources/terrain/validation_meadow/data"
+    if not terrain_data_directory.is_dir() or not any(terrain_data_directory.iterdir()):
+        return fail("The validation region has no persisted Terrain3D map data.")
+
+    world_scene = (ROOT / "scenes/world/world.tscn").read_text(encoding="utf-8")
+    if 'path="res://scenes/world/regions/validation_meadow.tscn"' not in world_scene:
+        return fail("The main world scene does not instance validation_meadow.")
 
     region_template = (
         ROOT / "scenes/world/regions/region_template.tscn"
@@ -171,6 +209,7 @@ def main() -> int:
     print(f"Main scene: {main_scene}")
     print(f"Scenes checked: {len(scene_files)}")
     print(f"Input actions checked: {len(REQUIRED_INPUT_ACTIONS)}")
+    print("Terrain3D validation scene, external resources, and persisted data are present.")
     print("World Region Builder core and automated test harnesses are present.")
     print("No player or gameplay code is present in the foundation.")
     print("Text files are English-only.")

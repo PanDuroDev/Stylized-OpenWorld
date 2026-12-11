@@ -230,6 +230,36 @@ def replace_directory(source: Path, destination: Path) -> None:
         shutil.rmtree(stage_parent, ignore_errors=True)
 
 
+def patch_terrain3d_godot_48_editor_settings(addon_directory: Path) -> bool:
+    """Update renamed Godot 4.8 editor-setting paths in Terrain3D 1.1.0's UI."""
+    slider_script = addon_directory / "src" / "double_slider.gd"
+    if not slider_script.is_file():
+        raise RuntimeError(
+            "Terrain3D 1.1.0 is missing src/double_slider.gd; "
+            "the Godot 4.8 compatibility check cannot be applied."
+        )
+
+    content = slider_script.read_text(encoding="utf-8")
+    replacements = {
+        "interface/editor/display_scale": "interface/editor/appearance/display_scale",
+        "interface/editor/custom_display_scale": "interface/editor/appearance/custom_display_scale",
+    }
+    changed = False
+    for old_path, new_path in replacements.items():
+        if old_path in content:
+            content = content.replace(old_path, new_path)
+            changed = True
+        elif new_path not in content:
+            raise RuntimeError(
+                "Terrain3D double_slider.gd does not contain the expected "
+                f"Godot editor setting path: {old_path}"
+            )
+
+    if changed:
+        slider_script.write_text(content, encoding="utf-8")
+    return changed
+
+
 def install_terrain3d(temp_root: Path) -> None:
     archive_path = temp_root / "terrain3d.zip"
     extract_root = temp_root / "terrain3d"
@@ -241,15 +271,21 @@ def install_terrain3d(temp_root: Path) -> None:
     addon_source = find_addon_folder(
         extract_root,
         "terrain_3d",
-        ("plugin.cfg", "terrain.gdextension"),
+        ("plugin.cfg", "terrain.gdextension", "src/double_slider.gd"),
     )
     if addon_source is None:
         raise RuntimeError(
             "Could not locate Terrain3D's terrain_3d add-on folder "
-            "with its plugin and GDExtension descriptors."
+            "with its plugin, GDExtension, and editor UI scripts."
         )
 
+    compatibility_patch_applied = patch_terrain3d_godot_48_editor_settings(addon_source)
     replace_directory(addon_source, ADDONS_DIR / "terrain_3d")
+    if compatibility_patch_applied:
+        print(
+            "Applied the Godot 4.8 editor-setting path compatibility fix "
+            "to Terrain3D's DoubleSlider UI."
+        )
     print(f"Installed Terrain3D {TERRAIN3D_VERSION}.")
 
 
@@ -304,8 +340,8 @@ def main() -> int:
 
         print()
         print("Add-on installation completed.")
-        print("Open the project in Godot and review Project > Project Settings > Plugins.")
-        print("Enable Terrain3D. Enable ProtonScatter only after validating it locally.")
+        print("Terrain3D is enabled by project.godot. Review Project > Project Settings > Plugins.")
+        print("ProtonScatter remains optional; enable it only after validating it locally.")
         return 0
     except (OSError, RuntimeError, urllib.error.URLError, zipfile.BadZipFile) as error:
         print(f"Add-on installation failed: {error}", file=sys.stderr)

@@ -145,6 +145,24 @@ class AddonSetupTests(unittest.TestCase):
                     setup.install_terrain3d(Path(download_directory))
         self.assertEqual(marker.read_text(encoding="utf-8"), "keep me")
 
+    def test_terrain3d_godot_48_editor_settings_patch_is_idempotent(self) -> None:
+        addon = self.addons_dir / "terrain_3d"
+        slider = addon / "src" / "double_slider.gd"
+        slider.parent.mkdir(parents=True)
+        slider.write_text(
+            'var ds: int = es.get_setting("interface/editor/display_scale")\\n'
+            'elif ds == 7:\\n'
+            '    display_scale = es.get_setting("interface/editor/custom_display_scale")\\n',
+            encoding="utf-8",
+        )
+
+        self.assertTrue(setup.patch_terrain3d_godot_48_editor_settings(addon))
+        patched = slider.read_text(encoding="utf-8")
+        self.assertIn("interface/editor/appearance/display_scale", patched)
+        self.assertIn("interface/editor/appearance/custom_display_scale", patched)
+        self.assertFalse(setup.patch_terrain3d_godot_48_editor_settings(addon))
+        self.assertEqual(slider.read_text(encoding="utf-8"), patched)
+
     def test_terrain_install_installs_only_verified_expected_folder(self) -> None:
         archive_path = self.root / "terrain3d.zip"
         self._write_zip(
@@ -152,6 +170,11 @@ class AddonSetupTests(unittest.TestCase):
             {
                 "Terrain3D/addons/terrain_3d/plugin.cfg": "[plugin]",
                 "Terrain3D/addons/terrain_3d/terrain.gdextension": "entry",
+                "Terrain3D/addons/terrain_3d/src/double_slider.gd": (
+                    'var ds: int = es.get_setting("interface/editor/display_scale")\n'
+                    'elif ds == 7:\n'
+                    '    display_scale = es.get_setting("interface/editor/custom_display_scale")\n'
+                ),
                 "Terrain3D/README.md": "release",
             },
         )
@@ -172,6 +195,10 @@ class AddonSetupTests(unittest.TestCase):
         self.assertTrue((installed / "plugin.cfg").is_file())
         self.assertTrue((installed / "terrain.gdextension").is_file())
         self.assertFalse((installed / "README.md").exists())
+        slider = (installed / "src" / "double_slider.gd").read_text(encoding="utf-8")
+        self.assertIn("interface/editor/appearance/display_scale", slider)
+        self.assertIn("interface/editor/appearance/custom_display_scale", slider)
+        self.assertNotIn('get_setting("interface/editor/display_scale")', slider)
 
     def test_download_failure_removes_partial_file(self) -> None:
         destination = self.root / "download.zip"

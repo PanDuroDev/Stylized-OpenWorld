@@ -15,14 +15,15 @@
 
 ## Phase 1: World-Authoring Foundation
 
-- [ ] Validate World Region Builder in the target Godot 4.8 editor.
-- [ ] Install and validate Terrain3D in the target Godot 4.8 build.
-- [ ] Create a small terrain test region with height, slope, and material layers.
-- [ ] Establish reusable terrain material and asset-dock resources.
-- [ ] Validate foliage instancing with a small, consistent vegetation set.
-- [ ] Establish world-region naming, dimensions, and origin conventions.
+- [ ] Verify World Region Builder dock interactions in the target Godot 4.8 desktop editor.
+- [x] Verify the pinned Terrain3D 1.1.0 native extension and editor import in Godot 4.8 CI.
+- [x] Create a small Terrain3D validation region with height, slope, and two material layers.
+- [x] Establish the initial region naming, dimensions, origin, axis, boundary, and storage conventions.
+- [x] Validate Terrain3D foliage instancing with a restrained 81-transform placeholder sample.
+- [ ] Complete visual inspection and target-machine performance profiling of the region.
+- [ ] Establish reusable production terrain materials and an approved vegetation asset library.
+- [ ] Evaluate ProtonScatter in the target desktop editor before enabling it for production use.
 - [ ] Evaluate region streaming requirements using measured memory and performance.
-- [ ] Test the optional ProtonScatter workflow before enabling it for production use.
 
 ## Phase 2: Art and Environment Library
 

@@ -276,7 +276,7 @@ func _test_world_composition_and_runtime_movement() -> void:
 		"Terrain height queries outside the saved region must be rejected."
 	)
 
-	var expected_spawn_y := spawn_surface + player.movement_config.spawn_clearance
+	var expected_spawn_y: float = spawn_surface + float(player.movement_config.spawn_clearance)
 	_expect(
 		absf(player.global_position.y - expected_spawn_y) < 0.12,
 		"Player spawn elevation must use Terrain3DData.get_surface_height()."

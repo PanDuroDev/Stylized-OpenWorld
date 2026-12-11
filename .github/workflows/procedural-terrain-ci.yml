@@ -8,6 +8,7 @@ on:
       - "tools/create_first_terrain_region.gd"
       - "tools/validate_procedural_terrain.py"
       - "tests/godot/procedural_terrain_generator_tests.gd"
+      - "tests/godot/procedural_terrain_visual_diagnostics.gd"
       - "tests/godot/terrain3d_region_tests.gd"
       - "project.godot"
       - "docs/procedural_terrain_generator.md"
@@ -66,6 +67,9 @@ jobs:
       - name: Run existing Python setup tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
+      - name: Run the existing repository validator
+        run: python3 tools/validate_project.py
+
       - name: Validate add-on integration
         run: python3 tools/validate_procedural_terrain.py
 
@@ -78,6 +82,20 @@ jobs:
           if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|Failed to load GDExtension" "$LOG"; then
             exit 1
           fi
+
+      - name: Run existing Terrain3D extension and region-builder tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for TEST in terrain3d_extension_tests.gd region_builder_tests.gd; do
+            "$GODOT_BIN" --headless --path . --script "res://tests/godot/$TEST"
+          done
+
+      - name: Export before/after heightfield diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path . --script res://tests/godot/procedural_terrain_visual_diagnostics.gd 2>&1 | tee artifacts/visual-diagnostics.log
 
       - name: Regenerate validation meadow with explicit backup
         shell: bash

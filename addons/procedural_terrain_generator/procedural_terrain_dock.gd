@@ -7,6 +7,8 @@ var _seed: SpinBox
 var _width: SpinBox
 var _height: SpinBox
 var _spacing: SpinBox
+var _valley_width: SpinBox
+var _warp: SpinBox
 var _relief: SpinBox
 var _feature_scale: SpinBox
 var _detail: SpinBox
@@ -17,6 +19,7 @@ var _origin_z: SpinBox
 var _region_id: LineEdit
 var _status: Label
 var _last_preview: Dictionary = {}
+var _preview_settings: Dictionary = {}
 
 
 func _ready() -> void:
@@ -26,13 +29,15 @@ func _ready() -> void:
 		"Preview first. Generation writes only to an empty Terrain3D data directory."
 	))
 	_seed = _add_spin("Seed", 0.0, 2147483647.0, 1.0, 20261211.0)
-	_width = _add_spin("Region width (vertices)", 8.0, 2048.0, 1.0, 256.0)
-	_height = _add_spin("Region height (vertices)", 8.0, 2048.0, 1.0, 256.0)
+	_width = _add_spin("Region width (vertices)", 64.0, 2048.0, 64.0, 256.0)
+	_height = _add_spin("Region height (vertices)", 64.0, 2048.0, 64.0, 256.0)
 	_spacing = _add_spin("Vertex spacing (m)", 0.125, 8.0, 0.125, 1.0)
 	_relief = _add_spin("Target relief (m)", 1.0, 80.0, 0.5, 10.0)
 	_feature_scale = _add_spin("Broad feature scale (m)", 24.0, 2048.0, 1.0, 125.0)
 	_detail = _add_spin("Detail strength", 0.0, 1.0, 0.05, 0.35)
 	_valley = _add_spin("Valley strength", 0.0, 1.0, 0.05, 0.8)
+	_valley_width = _add_spin("Valley width (m)", 8.0, 96.0, 1.0, 26.0)
+	_warp = _add_spin("Domain warp (m)", 0.0, 48.0, 1.0, 12.0)
 	_erosion = _add_spin("Slope relaxation", 0.0, 1.0, 0.05, 0.35)
 	_origin_x = _add_spin("World origin X (m)", -4096.0, 4096.0, 1.0, 0.0)
 	_origin_z = _add_spin("World origin Z (m)", -4096.0, 4096.0, 1.0, 0.0)
@@ -97,6 +102,8 @@ func _settings() -> Dictionary:
 	settings["feature_scale"] = _feature_scale.value
 	settings["detail_strength"] = _detail.value
 	settings["valley_strength"] = _valley.value
+	settings["valley_width"] = _valley_width.value
+	settings["domain_warp_strength"] = _warp.value
 	settings["erosion_strength"] = _erosion.value
 	settings["origin_x"] = _origin_x.value
 	settings["origin_z"] = _origin_z.value
@@ -104,7 +111,8 @@ func _settings() -> Dictionary:
 
 
 func _preview() -> void:
-	_last_preview = Core.generate(_settings())
+	_preview_settings = _settings().duplicate(true)
+	_last_preview = Core.generate(_preview_settings)
 	var metrics: Dictionary = _last_preview["metrics"]
 	_status.text = (
 		"Preview: %.2f m relief | p95 slope %.1f° | %.1f%% at <=15° | %d pits / %d peaks"
@@ -122,6 +130,9 @@ func _generate_into_open_region() -> void:
 	if _last_preview.is_empty():
 		_status.text = "Run a numerical preview before generating."
 		return
+	if _settings() != _preview_settings:
+		_status.text = "Settings changed after preview. Run the preview again before generating."
+		return
 	if not _valid_region_id(_region_id.text):
 		_status.text = "Region ID must use lowercase snake_case."
 		return
@@ -133,10 +144,37 @@ func _generate_into_open_region() -> void:
 	if terrain == null or not terrain.is_class("Terrain3D"):
 		_status.text = "The edited scene does not contain a Terrain3D node."
 		return
+
+	var width := int(_preview_settings["width"])
+	var height := int(_preview_settings["height"])
+	var spacing := float(_preview_settings["vertex_spacing"])
+	if width != height:
+		_status.text = "Terrain3D regions must be square. Set equal width and height."
+		return
+	if not [64, 128, 256, 512, 1024, 2048].has(width):
+		_status.text = "Terrain3D region size must be 64, 128, 256, 512, 1024, or 2048."
+		return
+
+	var origin_x := float(_preview_settings["origin_x"])
+	var origin_z := float(_preview_settings["origin_z"])
+	var region_extent := float(width) * spacing
+	var origin_aligned := (
+		is_equal_approx(origin_x, roundf(origin_x / region_extent) * region_extent)
+		and is_equal_approx(origin_z, roundf(origin_z / region_extent) * region_extent)
+	)
+	if not origin_aligned:
+		_status.text = "World origin must align to the Terrain3D region grid."
+		return
+
 	var data: Object = terrain.get("data") as Object
 	if data == null or int(data.call("get_region_count")) > 0:
 		_status.text = "Refusing to replace loaded terrain data. Use a new empty region."
 		return
+	var assets: Object = terrain.get("assets") as Object
+	if assets == null or int(assets.call("get_texture_count")) < 2:
+		_status.text = "The Terrain3D scene needs grass and soil texture assets at IDs 0 and 1."
+		return
+
 	var output_directory := "res://resources/terrain/%s/data" % _region_id.text
 	var absolute_directory := ProjectSettings.globalize_path(output_directory)
 	if DirAccess.dir_exists_absolute(absolute_directory):
@@ -144,10 +182,16 @@ func _generate_into_open_region() -> void:
 		if existing == null or not existing.get_files().is_empty() or not existing.get_directories().is_empty():
 			_status.text = "Output directory already contains data. Nothing was changed."
 			return
-	var maps := Core.generate(_settings())
-	var width := int(maps["width"])
-	var height := int(maps["height"])
-	var origin := Vector3(float(maps["origin_x"]), 0.0, float(maps["origin_z"]))
+	else:
+		var directory_error: Error = DirAccess.make_dir_recursive_absolute(absolute_directory)
+		if directory_error != OK:
+			_status.text = "Could not create the output directory: " + error_string(directory_error)
+			return
+
+	var maps: Dictionary = _last_preview
+	var origin := Vector3(origin_x, 0.0, origin_z)
+	terrain.set("region_size", width)
+	terrain.set("vertex_spacing", spacing)
 	terrain.set("data_directory", output_directory)
 	data.call(
 		"import_images",
@@ -160,9 +204,9 @@ func _generate_into_open_region() -> void:
 	for z in range(height):
 		for x in range(width):
 			var position := Vector3(
-				origin.x + float(x) * float(maps["vertex_spacing"]),
+				origin.x + float(x) * spacing,
 				0.0,
-				origin.z + float(z) * float(maps["vertex_spacing"])
+				origin.z + float(z) * spacing
 			)
 			data.call("set_control_base_id", position, 0)
 			data.call("set_control_overlay_id", position, 1)
@@ -176,12 +220,13 @@ func _generate_into_open_region() -> void:
 	)
 	data.call("calc_height_range", true)
 	data.call("save_directory", output_directory)
+
 	var saved_directory := DirAccess.open(output_directory)
 	if saved_directory == null or saved_directory.get_files().is_empty():
 		_status.text = "Terrain3D did not persist region resources. Check the editor output."
 		return
 	_status.text = "Generated %dx%d at %.3f m spacing. Save the edited region scene to persist its resource path." % [
-		width, height, float(maps["vertex_spacing"])
+		width, height, spacing
 	]
 
 

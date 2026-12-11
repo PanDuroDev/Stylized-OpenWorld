@@ -14,6 +14,7 @@ REQUIRED = (
     "addons/procedural_terrain_generator/procedural_terrain_dock.gd",
     "addons/procedural_terrain_generator/procedural_terrain_generator_core.gd",
     "tests/godot/procedural_terrain_generator_tests.gd",
+    "tests/godot/procedural_terrain_visual_diagnostics.gd",
     "docs/procedural_terrain_generator.md",
     "tools/create_first_terrain_region.gd",
     "scenes/world/regions/validation_meadow.tscn",

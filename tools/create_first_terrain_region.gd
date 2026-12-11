@@ -14,8 +14,8 @@ const GRASS_ALBEDO_PATH := TERRAIN_RESOURCE_ROOT + "/grass_albedo.tres"
 const GRASS_NORMAL_PATH := TERRAIN_RESOURCE_ROOT + "/grass_normal.tres"
 const SOIL_ALBEDO_PATH := TERRAIN_RESOURCE_ROOT + "/soil_albedo.tres"
 const SOIL_NORMAL_PATH := TERRAIN_RESOURCE_ROOT + "/soil_normal.tres"
-const BACKUP_RESOURCE_ROOT := "res://resources/terrain/validation_meadow.backup"
-const BACKUP_SCENE_PATH := REGION_SCENE_PATH + ".backup"
+const BACKUP_RESOURCE_ROOT_PREFIX := "res://resources/terrain/validation_meadow.backup"
+const BACKUP_SCENE_PATH_PREFIX := REGION_SCENE_PATH + ".backup"
 const TerrainGeneratorCore = preload("res://addons/procedural_terrain_generator/procedural_terrain_generator_core.gd")
 
 const REGION_SIZE := 256
@@ -25,6 +25,8 @@ var _owns_resource_directory := false
 var _owns_scene_file := false
 var _backup_resource_directory := false
 var _backup_scene_file := false
+var _backup_resource_root := ""
+var _backup_scene_path := ""
 var _generation_result: Dictionary = {}
 
 
@@ -265,17 +267,22 @@ func _prepare_output_paths() -> bool:
 		)
 		return false
 
-	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(BACKUP_RESOURCE_ROOT)):
-		_fail("The terrain backup directory already exists; refusing to overwrite it.")
-		return false
-	if FileAccess.file_exists(BACKUP_SCENE_PATH):
-		_fail("The scene backup already exists; refusing to overwrite it.")
-		return false
+	var backup_suffix := str(int(Time.get_unix_time_from_system()))
+	var attempt := 0
+	_backup_resource_root = BACKUP_RESOURCE_ROOT_PREFIX + "_" + backup_suffix
+	_backup_scene_path = BACKUP_SCENE_PATH_PREFIX + "_" + backup_suffix
+	while (
+		DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_backup_resource_root))
+		or FileAccess.file_exists(_backup_scene_path)
+	):
+		attempt += 1
+		_backup_resource_root = BACKUP_RESOURCE_ROOT_PREFIX + "_" + backup_suffix + "_" + str(attempt)
+		_backup_scene_path = BACKUP_SCENE_PATH_PREFIX + "_" + backup_suffix + "_" + str(attempt)
 
 	if has_resources:
 		var resource_error: Error = DirAccess.rename_absolute(
 			ProjectSettings.globalize_path(TERRAIN_RESOURCE_ROOT),
-			ProjectSettings.globalize_path(BACKUP_RESOURCE_ROOT)
+			ProjectSettings.globalize_path(_backup_resource_root)
 		)
 		if resource_error != OK:
 			_fail("Could not back up the existing terrain data: " + error_string(resource_error))
@@ -285,7 +292,7 @@ func _prepare_output_paths() -> bool:
 	if has_scene:
 		var scene_error: Error = DirAccess.rename_absolute(
 			ProjectSettings.globalize_path(REGION_SCENE_PATH),
-			ProjectSettings.globalize_path(BACKUP_SCENE_PATH)
+			ProjectSettings.globalize_path(_backup_scene_path)
 		)
 		if scene_error != OK:
 			_restore_backups()
@@ -298,13 +305,13 @@ func _prepare_output_paths() -> bool:
 func _restore_backups() -> void:
 	if _backup_resource_directory:
 		DirAccess.rename_absolute(
-			ProjectSettings.globalize_path(BACKUP_RESOURCE_ROOT),
+			ProjectSettings.globalize_path(_backup_resource_root),
 			ProjectSettings.globalize_path(TERRAIN_RESOURCE_ROOT)
 		)
 		_backup_resource_directory = false
 	if _backup_scene_file:
 		DirAccess.rename_absolute(
-			ProjectSettings.globalize_path(BACKUP_SCENE_PATH),
+			ProjectSettings.globalize_path(_backup_scene_path),
 			ProjectSettings.globalize_path(REGION_SCENE_PATH)
 		)
 		_backup_scene_file = false

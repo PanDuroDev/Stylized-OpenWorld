@@ -3,7 +3,7 @@ extends RefCounted
 class_name ProceduralTerrainGeneratorCore
 ## Deterministic low-relief heightfield synthesis. All samples are evaluated in world space.
 
-const BORDER_PADDING := 8
+const BORDER_PADDING := 12
 const CALIBRATION_EXTENT := 4096.0
 const CALIBRATION_STEP := 64.0
 
@@ -16,12 +16,12 @@ static func default_settings() -> Dictionary:
 		"origin_x": 0.0,
 		"origin_z": 0.0,
 		"vertex_spacing": 1.0,
-		"relief_m": 10.0,
-		"feature_scale": 125.0,
-		"detail_strength": 0.2,
+		"relief_m": 11.0,
+		"feature_scale": 160.0,
+		"detail_strength": 0.15,
 		"valley_strength": 0.8,
-		"erosion_strength": 0.65,
-		"valley_width": 36.0,
+		"erosion_strength": 0.8,
+		"valley_width": 42.0,
 		"domain_warp_strength": 12.0,
 		"edge_fade_m": 12.0,
 	}
@@ -36,10 +36,10 @@ static func generate(settings: Dictionary) -> Dictionary:
 	var seed_value := int(settings.get("seed", 20261211))
 	var relief_m := clampf(float(settings.get("relief_m", 10.0)), 1.0, 80.0)
 	var feature_scale := clampf(float(settings.get("feature_scale", 125.0)), 24.0, 2048.0)
-	var detail_strength := clampf(float(settings.get("detail_strength", 0.2)), 0.0, 1.0)
+	var detail_strength := clampf(float(settings.get("detail_strength", 0.15)), 0.0, 1.0)
 	var valley_strength := clampf(float(settings.get("valley_strength", 0.8)), 0.0, 1.0)
-	var erosion_strength := clampf(float(settings.get("erosion_strength", 0.65)), 0.0, 1.0)
-	var valley_width := clampf(float(settings.get("valley_width", 36.0)), 8.0, 96.0)
+	var erosion_strength := clampf(float(settings.get("erosion_strength", 0.8)), 0.0, 1.0)
+	var valley_width := clampf(float(settings.get("valley_width", 42.0)), 8.0, 96.0)
 	var warp_strength := clampf(float(settings.get("domain_warp_strength", 12.0)), 0.0, 48.0)
 	var edge_fade := clampf(float(settings.get("edge_fade_m", 12.0)), 2.0, 64.0)
 
@@ -67,8 +67,8 @@ static func generate(settings: Dictionary) -> Dictionary:
 			var valleys := _valley_mask(
 				world_x, world_z, warped, phase, valley_width, noises
 			)
-			var macro := broad * 0.70 + rolling * 0.18 + ridge * 0.03
-			macro -= valleys * 0.065 * valley_strength
+			var macro := broad * 0.76 + rolling * 0.14 + ridge * 0.015
+			macro -= valleys * 0.045 * valley_strength
 			var index := z * padded_width + x
 			macro_field[index] = macro
 			valley_field[index] = valleys
@@ -87,11 +87,11 @@ static func generate(settings: Dictionary) -> Dictionary:
 			var world_z := origin_z + float(z - BORDER_PADDING) * spacing
 			var warped := _warp_position(Vector2(world_x, world_z), noises, warp_strength)
 			var detail := float(noises["detail"].get_noise_2d(warped.x, warped.y))
-			raw_field[index] = macro_field[index] + detail * 0.04 * detail_strength * detail_mask
+			raw_field[index] = macro_field[index] + detail * 0.02 * detail_strength * detail_mask
 
 	# A small, stable hillslope-diffusion pass reduces isolated spikes and pits.
-	var diffusion := 0.08 + erosion_strength * 0.15
-	for _pass in range(6):
+	var diffusion := 0.10 + erosion_strength * 0.16
+	for _pass in range(10):
 		var next_field := raw_field.duplicate()
 		for z in range(1, padded_height - 1):
 			for x in range(1, padded_width - 1):
@@ -185,10 +185,10 @@ static func generate(settings: Dictionary) -> Dictionary:
 
 static func _create_noises(seed_value: int, feature_scale: float) -> Dictionary:
 	return {
-		"broad": _make_noise(seed_value, 1.0 / feature_scale, 3, 0.48),
-		"rolling": _make_noise(seed_value + 101, 1.0 / (feature_scale * 0.8), 2, 0.42),
-		"ridge": _make_noise(seed_value + 211, 1.0 / (feature_scale * 1.0), 2, 0.5),
-		"detail": _make_noise(seed_value + 307, 1.0 / (feature_scale * 0.3), 1, 0.45),
+		"broad": _make_noise(seed_value, 1.0 / feature_scale, 2, 0.48),
+		"rolling": _make_noise(seed_value + 101, 1.0 / (feature_scale * 0.7), 2, 0.42),
+		"ridge": _make_noise(seed_value + 211, 1.0 / (feature_scale * 1.1), 1, 0.5),
+		"detail": _make_noise(seed_value + 307, 1.0 / (feature_scale * 0.45), 1, 0.45),
 		"warp_x": _make_noise(seed_value + 401, 1.0 / 360.0, 2, 0.5),
 		"warp_z": _make_noise(seed_value + 503, 1.0 / 360.0, 2, 0.5),
 	}
@@ -267,9 +267,9 @@ static func _build_global_calibration(
 				world_x, world_z, warped, phase, valley_width, noises
 			)
 			var detail := float(noises["detail"].get_noise_2d(warped.x, warped.y))
-			var raw := broad * 0.70 + rolling * 0.18 + ridge * 0.03
-			raw -= valleys * 0.065 * valley_strength
-			raw += detail * 0.04 * detail_strength * 0.8
+			var raw := broad * 0.76 + rolling * 0.14 + ridge * 0.015
+			raw -= valleys * 0.045 * valley_strength
+			raw += detail * 0.02 * detail_strength * 0.8
 			samples.append(raw)
 	samples.sort()
 	return samples

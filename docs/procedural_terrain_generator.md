@@ -31,15 +31,15 @@ Let W(x,z) be the globally warped coordinate, B and R be broad and rolling fBm s
 
 The macro field is:
 
-    M(x,z) = 0.58 B(W) + 0.23 R(W) + 0.07 Q(W) - 0.12 s_v V(x,z)
+    M(x,z) = 0.76 B(W) + 0.14 R(W) + 0.015 Q(W) - 0.045 s_v V(x,z)
 
 The detail term is:
 
-    D'(x,z) = 0.07 s_d D(W) [1 - 0.65 clamp(S_m / 0.24, 0, 1)]
+    D'(x,z) = 0.02 s_d D(W) [1 - 0.65 clamp(S_m / 0.24, 0, 1)]
 
-where S_m is the local macro slope magnitude, s_d is detail strength, and s_v is valley strength. Three stable diffusion passes blend each sample slightly toward the four-neighbor mean according to erosion strength. The filtered field is percentile-remapped to the selected relief. Within a narrow edge band, smoothstep blends this local mapping into a seed-stable global mapping. This avoids per-tile height offsets or scale jumps at region borders.
+where S_m is the local macro slope magnitude, s_d is detail strength, and s_v is valley strength. Ten stable diffusion passes blend each sample toward the four-neighbor mean according to erosion strength. The percentile-remapped result receives a smooth tanh compression at half the target relief, avoiding hard clipping plateaus while keeping outlier elevations controlled. Within a narrow edge band, smoothstep blends the local mapping into a seed-stable global mapping. This avoids per-tile height offsets or scale jumps at region borders.
 
-The default Rolling Meadow uses a 10 m relief target, 125 m broad feature scale, 0.35 detail strength, 0.8 valley strength, and 0.35 hillslope-relaxation strength. The acceptance envelope for the 256 m validation region is 8–12 m measured total relief, p95 slope at or below 12 degrees, at least 90 percent of samples at or below 15 degrees, and no more than two isolated one-cell pits or peaks in the numerical detector.
+The default Rolling Meadow uses a 10 m relief target, 160 m broad feature scale, 0.15 detail strength, 0.8 valley strength, a 42 m valley width, and 0.8 hillslope-relaxation strength. The acceptance envelope for the 256 m validation region is 8–12 m measured total relief, p95 slope at or below 12 degrees, at least 90 percent of samples at or below 15 degrees, and no more than two isolated one-cell pits or peaks in the numerical detector.
 
 ### Material controls
 

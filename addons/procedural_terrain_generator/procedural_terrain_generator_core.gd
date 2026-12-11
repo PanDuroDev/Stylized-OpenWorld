@@ -544,7 +544,7 @@ static func _build_area_layout(
 
 static func _area_layout_offset(index: int, count: int) -> Vector2:
 	if count == 2:
-		return Vector2(0.0, -0.22 if index == 0 else 0.22)
+		return Vector2(0.0, -0.35 if index == 0 else 0.35)
 	if count == 3:
 		if index == 0:
 			return Vector2(-0.18, 0.0)

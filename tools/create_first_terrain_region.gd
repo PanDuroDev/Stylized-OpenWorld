@@ -17,6 +17,9 @@ const SOIL_NORMAL_PATH := TERRAIN_RESOURCE_ROOT + "/soil_normal.tres"
 const REGION_SIZE := 256
 const TEXTURE_SIZE := 128
 
+var _owns_resource_directory := false
+var _owns_scene_file := false
+
 
 func _initialize() -> void:
 	call_deferred("_generate")
@@ -46,6 +49,16 @@ func _generate() -> void:
 		return
 
 	region_root.name = "ValidationMeadow"
+
+	_owns_resource_directory = true
+	var directory_error := DirAccess.make_dir_recursive_absolute(
+		ProjectSettings.globalize_path(DATA_DIRECTORY)
+	)
+	if directory_error != OK:
+		region_root.free()
+		_fail("Could not create the terrain resource directory: " + error_string(directory_error))
+		return
+
 	var terrain := Terrain3D.new()
 	terrain.name = "Terrain3D"
 	terrain.region_size = REGION_SIZE
@@ -54,14 +67,6 @@ func _generate() -> void:
 	terrain.data_directory = DATA_DIRECTORY
 	region_root.get_node("TerrainRoot").add_child(terrain, true)
 	terrain.owner = region_root
-
-	var directory_error := DirAccess.make_dir_recursive_absolute(
-		ProjectSettings.globalize_path(TERRAIN_RESOURCE_ROOT)
-	)
-	if directory_error != OK:
-		region_root.free()
-		_fail("Could not create the terrain resource directory: " + error_string(directory_error))
-		return
 
 	root.add_child(region_root)
 	current_scene = region_root
@@ -321,6 +326,29 @@ func _directory_has_resource(path: String) -> bool:
 	return false
 
 
+func _remove_generated_directory(path: String) -> void:
+	var absolute_path := ProjectSettings.globalize_path(path)
+	if not DirAccess.dir_exists_absolute(absolute_path):
+		return
+	var directory := DirAccess.open(path)
+	if directory != null:
+		directory.list_dir_begin()
+		var entry := directory.get_next()
+		while not entry.is_empty():
+			var child_path := path.path_join(entry)
+			if directory.current_is_dir():
+				_remove_generated_directory(child_path)
+			else:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(child_path))
+			entry = directory.get_next()
+		directory.list_dir_end()
+	DirAccess.remove_absolute(absolute_path)
+
+
 func _fail(message: String) -> void:
 	push_error(message)
+	if _owns_scene_file and FileAccess.file_exists(REGION_SCENE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(REGION_SCENE_PATH))
+	if _owns_resource_directory:
+		_remove_generated_directory(TERRAIN_RESOURCE_ROOT)
 	quit(1)

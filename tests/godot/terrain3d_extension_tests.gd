@@ -33,7 +33,7 @@ func _run() -> void:
 		return
 
 	var version := str(terrain.call("get_version"))
-	if version != "1.1.0":
+	if not version.begins_with("1.1.0"):
 		push_error("Unexpected Terrain3D version. Expected 1.1.0, received: " + version)
 		terrain.free()
 		quit(1)

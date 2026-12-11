@@ -122,7 +122,7 @@ func _test_player_scene_contract() -> void:
 
 func _test_world_composition_and_runtime_movement() -> void:
 	var extension_path := ProjectSettings.globalize_path(TERRAIN_EXTENSION_PATH)
-	if not GDExtensionManager.is_extension_loaded(extension_path):
+	if not ClassDB.class_exists("Terrain3D"):
 		var load_status: int = GDExtensionManager.load_extension(extension_path)
 		_expect(
 			load_status == 0 or load_status == 2,
@@ -172,6 +172,7 @@ func _test_world_composition_and_runtime_movement() -> void:
 
 	for frame_index in range(12):
 		await physics_frame
+	print("PLAYER_STATE after_spawn position=", player.global_position, " grounded=", player.is_on_floor(), " velocity=", player.velocity)
 	var start_position := player.global_position
 	Input.action_press("move_forward")
 	for frame_index in range(30):
@@ -199,11 +200,20 @@ func _test_world_composition_and_runtime_movement() -> void:
 		"The player must return to standing height when clearance is available."
 	)
 
-	Input.action_press("jump")
-	await physics_frame
-	var jump_velocity := player.velocity.y
-	Input.action_release("jump")
-	_expect(jump_velocity > 0.0, "Jump input while grounded must apply upward velocity.")
+	var grounded_frames := 0
+	while not player.is_on_floor() and grounded_frames < 120:
+		await physics_frame
+		grounded_frames += 1
+	print("PLAYER_STATE before_jump position=", player.global_position, " grounded=", player.is_on_floor(), " velocity=", player.velocity, " waited_frames=", grounded_frames)
+	_expect(player.is_on_floor(), "The player must settle on the validation terrain before jump testing.")
+	if player.is_on_floor():
+		Input.action_press("jump")
+		await physics_frame
+		var jump_velocity := player.velocity.y
+		Input.action_release("jump")
+		_expect(jump_velocity > 0.0, "Jump input while grounded must apply upward velocity.")
+	else:
+		Input.action_release("jump")
 
 	Input.action_release("move_forward")
 	Input.action_release("move_backward")

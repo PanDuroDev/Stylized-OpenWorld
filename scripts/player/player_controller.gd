@@ -141,36 +141,36 @@ func _try_step_up(horizontal_motion: Vector3) -> bool:
 	if not test_move(global_transform, horizontal_motion, obstacle_collision):
 		return false
 
-	# Rounded capsule corners can report an upward normal on the vertical face
-	# of a small step. Do not reject that contact until its landing height is known.
-	var obstacle_normal := obstacle_collision.get_normal()
-	if (
-		obstacle_normal.dot(Vector3.UP) >= cos(floor_max_angle)
-		and obstacle_normal.y >= 0.95
-	):
+	# The capsule's rounded lower edge can contact the vertical face above floor level.
+	var impact_height := obstacle_collision.get_position().y - global_position.y
+	if impact_height <= 0.08 or impact_height > movement_config.step_height + safe_margin:
 		return false
 
 	var upward_motion := Vector3.UP * movement_config.step_height
 	if test_move(global_transform, upward_motion):
 		return false
 
+	# Probe far enough beyond the face to confirm that a real landing surface exists.
+	# The actual CharacterBody3D movement still uses this frame's unmodified velocity.
+	var probe_distance := maxf(
+		horizontal_motion.length(),
+		movement_config.step_height + safe_margin * 2.0
+	)
+	var horizontal_probe := horizontal_motion.normalized() * probe_distance
 	var raised_transform := global_transform.translated(upward_motion)
-	if test_move(raised_transform, horizontal_motion):
+	if test_move(raised_transform, horizontal_probe):
 		return false
 
 	var landing_collision := KinematicCollision3D.new()
 	var downward_motion := Vector3.DOWN * (
 		movement_config.step_height + floor_snap_length + safe_margin * 2.0
 	)
-	var landing_transform := raised_transform.translated(horizontal_motion)
+	var landing_transform := raised_transform.translated(horizontal_probe)
 	if not test_move(landing_transform, downward_motion, landing_collision):
 		return false
 	if landing_collision.get_normal().dot(Vector3.UP) < cos(floor_max_angle):
 		return false
 
-	# Only step when the actual landing surface is above the current floor,
-	# but still within the configured step height. This also rejects flat ground
-	# and ordinary sloped-terrain contacts.
 	var rise_height := landing_collision.get_position().y - global_position.y
 	if rise_height <= 0.05 or rise_height > movement_config.step_height + safe_margin:
 		return false

@@ -28,3 +28,8 @@ python tools/setup_editor_addons.py --only proton-scatter
 After installation, open Project > Project Settings > Plugins. Enable Terrain3D. ProtonScatter is optional and should remain disabled until it has been tested in the target editor build.
 
 Do not commit downloaded add-on folders. The setup script is the reproducible source for these local dependencies.
+
+
+## Procedural Terrain Generator
+
+The in-house Procedural Terrain Generator is an enabled editor add-on under procedural_terrain_generator/. It creates deterministic low-relief Terrain3D height maps and derives grass/soil control blending from slope, curvature, and valley masks. Its dock provides numerical preview and refuses to replace loaded or non-empty terrain data. See docs/procedural_terrain_generator.md.

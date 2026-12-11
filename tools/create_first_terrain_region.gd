@@ -151,6 +151,8 @@ func _generate() -> void:
 	if material_error != OK:
 		_fail("Could not save the Terrain3D material: " + error_string(material_error))
 		return
+	material_resource.take_over_path(MATERIAL_PATH)
+	terrain.set("material", material_resource)
 
 	var height_map := _create_height_map()
 	var control_map := Image.create_empty(

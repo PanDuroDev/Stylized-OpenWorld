@@ -1,47 +1,83 @@
 # Stylized Open World
 
-A 3D open-world game with a **stylized** visual direction, built with Godot 4.8 and GDScript.
+A stylized 3D open-world project built with Godot 4.8.
 
-## Current Status
+## Project Scope
 
-This repository contains the project's initial technical foundation:
+This repository is currently focused on the **technical and world-authoring foundation**.
 
-- A Godot project that can be opened in the editor.
-- A starter world scene with lighting, sky, and ground.
-- A prototype player character with movement and jumping.
-- Temporary procedural trees for testing environment layout.
-- Asset licensing records and an asset integration plan.
+It intentionally does not contain a player character, character controller, gameplay loop, quests, combat, or a completed game world. Those systems will be planned only after the terrain, environment, asset, and project foundations are stable.
 
-The current geometry is temporary graybox content, not final production art.
+## Current Foundation
 
-## Running the Project
+- A clean Godot 4.8 project configuration.
+- A lightweight world root with baseline sky, lighting, and an editor preview camera.
+- A reusable world-region scene hierarchy.
+- Terrain3D 1.1.0 setup support for editable terrain, foliage instancing, and its ocean workflow.
+- Optional ProtonScatter setup support for procedural placement of general scene assets.
+- A documented asset and third-party license workflow.
+- A headless Godot import and startup check in GitHub Actions.
+- A small project validator that checks the repository structure and scene references.
 
-1. Install Godot 4.8.
-2. Open the project using `project.godot`.
-3. Run the project with `F5`, or run the current scene with `F6`.
+Third-party editor add-ons are downloaded locally by the setup script and are intentionally not committed as large binary dependencies.
 
-### Controls
+## Requirements
 
-| Key | Action |
-|---|---|
-| W / A / S / D | Move |
-| Space | Jump |
+- Godot 4.8.
+- Python 3.9 or newer for the add-on setup and project validation scripts.
+- Git, when cloning the repository.
 
-## Project Structure
+## Setup
 
-- `scenes/`: World, character, and environment scenes.
-- `scripts/`: Gameplay logic written in GDScript.
-- `assets/`: Art and audio assets to be added.
-- `docs/`: Design notes and asset pipeline documentation.
-- `ASSET_LICENSES.md`: Asset sources and license records.
+1. Clone the repository.
+2. Open a terminal in the repository root.
+3. Run:
 
-## Development Principles
+   ```powershell
+   python tools/setup_editor_addons.py
+   ```
 
-- Prefer high-quality free assets with verified licenses.
-- Prefer GLB/glTF for 3D models, characters, and animations.
-- Maintain a consistent art direction instead of mixing incompatible asset packs.
-- Build the environment as expandable, testable regions.
-- Use LOD and MultiMesh where appropriate to maintain performance.
-- Work through branches and pull requests; do not commit directly to `main`.
+4. Open the project in Godot.
+5. Open Project > Project Settings > Plugins.
+6. Enable Terrain3D. Enable ProtonScatter only when you need its generic scene-placement workflow and have verified it in your installed Godot 4.8 build.
 
-See the [asset pipeline](docs/asset_pipeline.md) and [roadmap](docs/roadmap.md).
+To install only Terrain3D:
+
+```powershell
+python tools/setup_editor_addons.py --only terrain3d
+```
+
+To install only ProtonScatter:
+
+```powershell
+python tools/setup_editor_addons.py --only proton-scatter
+```
+
+## Validation
+
+Run the repository checks:
+
+```powershell
+python tools/validate_project.py
+```
+
+GitHub Actions also downloads the current Godot 4.8 release candidate and performs a headless editor import and project startup check. The engine download is updated to the stable 4.8 release once it is published.
+
+## Repository Layout
+
+- `scenes/world/`: world root and world-region templates.
+- `assets/`: imported art, models, textures, and audio.
+- `resources/`: reusable game and environment resources.
+- `addons/`: locally installed editor add-ons.
+- `tools/`: setup and validation utilities.
+- `docs/`: architecture, add-on, asset, and roadmap documentation.
+- `ASSET_LICENSES.md`: third-party asset and add-on license records.
+- `AGENTS.md`: project rules for contributors and coding agents.
+
+## Development Rules
+
+- Keep all repository content, code comments, documentation, and pull request text in English.
+- Do not add a player or gameplay systems during the foundation stage.
+- Do not commit directly to `main`; use focused branches and pull requests.
+- Verify third-party licenses and engine compatibility before adding dependencies.
+- Keep generated imports, local caches, and downloaded binary add-ons out of Git.

@@ -1,16 +1,21 @@
-# Godot generated files
+# Godot-generated data
 .godot/
 .import/
 .export/
 
-# Export presets may contain local paths or signing configuration
+# Local export configuration
 export.cfg
 export_presets.cfg
 
-# Editor and operating-system files
+# Local editor and operating-system files
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 *.tmp
 *.bak
+
+# Downloaded editor add-ons.
+# Reinstall them with: python tools/setup_editor_addons.py
+/addons/terrain_3d/
+/addons/proton_scatter/

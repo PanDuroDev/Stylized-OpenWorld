@@ -1,43 +1,49 @@
 # Roadmap
 
-## Phase 0: Technical Foundation
+## Phase 0: Project and Tooling Foundation
 
-- [x] Create the Godot 4.8 project.
-- [x] Set up the main scene.
-- [x] Add basic player movement and jumping.
-- [x] Add a temporary environment scene for lighting and tree-layout tests.
-- [x] Document the asset and licensing workflow.
+- [x] Initialize the Godot 4.8 project.
+- [x] Remove prototype player and gameplay code from the foundation scope.
+- [x] Create a minimal world root with sky, lighting, and a preview camera.
+- [x] Add a reusable world-region scene hierarchy.
+- [x] Add a reproducible Terrain3D 1.1.0 setup script.
+- [x] Add optional, commit-pinned ProtonScatter setup support.
+- [x] Document add-on installation, asset intake, and licenses.
+- [x] Add project structure validation and headless CI checks.
 
-## Phase 1: Visual Direction and Assets
+## Phase 1: World-Authoring Foundation
 
-- [ ] Select a cohesive baseline asset collection.
-- [ ] Import the final player character and a suitable rig.
-- [ ] Import a vegetation pack with trees, plants, and rocks.
-- [ ] Add modular buildings and environment props.
-- [ ] Add idle, walk, run, and jump animations.
-- [ ] Add initial sound effects.
+- [ ] Install and validate Terrain3D in the target Godot 4.8 build.
+- [ ] Create a small terrain test region with height, slope, and material layers.
+- [ ] Establish reusable terrain material and asset-dock resources.
+- [ ] Validate foliage instancing with a small, consistent vegetation set.
+- [ ] Establish world-region naming, dimensions, and origin conventions.
+- [ ] Evaluate region streaming requirements using measured memory and performance.
+- [ ] Test the optional ProtonScatter workflow before enabling it for production use.
 
-## Phase 2: Playable Prototype
+## Phase 2: Art and Environment Library
 
-- [ ] Improve player controls and camera behavior.
-- [ ] Add an interaction system.
-- [ ] Add a simple user interface.
-- [ ] Build one small, visually complete area.
-- [ ] Profile performance on the target hardware.
+- [ ] Approve a consistent stylized vegetation collection.
+- [ ] Approve modular architecture and environment props.
+- [ ] Establish material and texture budgets.
+- [ ] Import and document the first production-ready asset packs.
+- [ ] Create reusable biome and environment profiles.
+- [ ] Establish environment audio categories and source records.
 
-## Phase 3: World Expansion
+## Phase 3: Player and Core Gameplay
 
-- [ ] Evaluate and integrate Terrain3D after compatibility testing.
-- [ ] Divide the world into regions.
-- [ ] Add region streaming and unloading where needed.
-- [ ] Add points of interest, paths, and exploration routes.
-- [ ] Build efficient environment-placement tools.
+- [ ] Define the player requirements and movement reference.
+- [ ] Select and rig the player character.
+- [ ] Implement movement, camera, animation, and interaction systems.
+- [ ] Add save data and basic gameplay state.
+- [ ] Test the player against the established terrain and region setup.
 
-## Phase 4: Gameplay Systems
+## Phase 4: Open-World Systems
 
-- [ ] Define the core gameplay loop.
-- [ ] Add quests, progression, and saving.
-- [ ] Add non-player characters (NPCs).
-- [ ] Add final audio and music.
+- [ ] Design the exploration loop and points of interest.
+- [ ] Add quests and progression.
+- [ ] Add NPCs and world interactions.
+- [ ] Implement region streaming if profiling shows it is needed.
+- [ ] Add final audio, optimization, and platform testing.
 
-> The current graybox elements are not final assets. Replace them gradually after the art packs have been selected and verified.
+> Do not start Phase 3 until the terrain and world-authoring foundation is stable.

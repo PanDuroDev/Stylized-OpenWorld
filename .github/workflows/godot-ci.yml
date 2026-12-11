@@ -42,8 +42,17 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
-      - name: Import project in headless editor
-        run: '"$GODOT_BIN" --headless --editor --path . --quit'
+      - name: Import project and enabled editor plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG_FILE="$RUNNER_TEMP/godot-editor-import.log"
+          "$GODOT_BIN" --headless --editor --path . --quit 2>&1 | tee "$LOG_FILE"
+
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" "$LOG_FILE"; then
+            echo "Godot reported a script or plugin loading error."
+            exit 1
+          fi
 
       - name: Start main scene headlessly
         run: '"$GODOT_BIN" --headless --path . --quit-after 2'

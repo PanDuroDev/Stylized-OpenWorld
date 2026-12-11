@@ -3,9 +3,11 @@
 ## Phase 0: Project and Tooling Foundation
 
 - [x] Initialize the Godot 4.8 project.
-- [x] Remove prototype player and gameplay code from the foundation scope.
+- [x] Keep the project in a pre-player state.
 - [x] Create a minimal world root with sky, lighting, and a preview camera.
 - [x] Add a reusable world-region scene hierarchy.
+- [x] Add named movement, interaction, menu, and camera input actions.
+- [x] Create the in-house World Region Builder editor plugin.
 - [x] Add a reproducible Terrain3D 1.1.0 setup script.
 - [x] Add optional, commit-pinned ProtonScatter setup support.
 - [x] Document add-on installation, asset intake, and licenses.
@@ -13,6 +15,7 @@
 
 ## Phase 1: World-Authoring Foundation
 
+- [ ] Validate World Region Builder in the target Godot 4.8 editor.
 - [ ] Install and validate Terrain3D in the target Godot 4.8 build.
 - [ ] Create a small terrain test region with height, slope, and material layers.
 - [ ] Establish reusable terrain material and asset-dock resources.
@@ -34,7 +37,7 @@
 
 - [ ] Define the player requirements and movement reference.
 - [ ] Select and rig the player character.
-- [ ] Implement movement, camera, animation, and interaction systems.
+- [ ] Implement movement, camera, animation, and interaction systems using the named Input Map actions.
 - [ ] Add save data and basic gameplay state.
 - [ ] Test the player against the established terrain and region setup.
 

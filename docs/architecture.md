@@ -2,7 +2,7 @@
 
 ## Current Scope
 
-The project is intentionally in a pre-player foundation stage. It contains no player character, input-driven controller, game loop, quest system, or combat system.
+The project is in a pre-player foundation stage. It contains no player character, player controller, movement script, gameplay loop, quest system, or combat system.
 
 The current scene is an authoring and rendering baseline rather than a playable game level.
 
@@ -10,7 +10,7 @@ The current scene is an authoring and rendering baseline rather than a playable 
 
 ### World Root
 
-`scenes/world/world.tscn` is the project entry scene. It owns only world-wide presentation and organization:
+scenes/world/world.tscn is the project entry scene. It owns only world-wide presentation and organization:
 
 - World environment and sky.
 - Directional sunlight.
@@ -21,28 +21,34 @@ It must not own player logic or region-specific content.
 
 ### World Region Template
 
-`scenes/world/regions/region_template.tscn` provides a predictable hierarchy for future world chunks:
+scenes/world/regions/region_template.tscn provides a predictable hierarchy for future world chunks:
 
-- `TerrainRoot`: terrain nodes and terrain-specific resources.
-- `VegetationRoot`: foliage and vegetation placement.
-- `StructuresRoot`: modular buildings and large structures.
-- `PropsRoot`: smaller environmental objects.
-- `EnvironmentEffectsRoot`: local particles, fog, and ambient effects.
+- TerrainRoot: terrain nodes and terrain-specific resources.
+- VegetationRoot: foliage and vegetation placement.
+- StructuresRoot: modular buildings and large structures.
+- PropsRoot: smaller environmental objects.
+- EnvironmentEffectsRoot: local particles, fog, and ambient effects.
 
-The template is organizational only. It does not implement dynamic region streaming.
+The in-house World Region Builder plugin creates new scenes from this template and checks the basic Regions container structure. It does not modify the main world scene automatically.
+
+## Input Map
+
+Named input actions are defined in project.godot before gameplay scripts exist. See input_map.md. Future systems should depend on action names, not physical keys.
 
 ## Project Directories
 
-- `scenes/`: reusable scenes and world composition.
-- `scripts/core/`: future engine-independent project services.
-- `resources/`: reusable typed resources and shared configuration.
-- `assets/`: imported art, materials, and audio.
-- `addons/`: locally installed editor plugins.
-- `tools/`: setup, validation, and asset-pipeline utilities.
-- `tests/`: future automated project tests.
+- scenes/: reusable scenes and world composition.
+- scripts/core/: future engine-independent project services.
+- resources/: reusable typed resources and shared configuration.
+- assets/: imported art, materials, and audio.
+- addons/world_region_builder/: project-built editor tooling.
+- addons/: locally installed third-party editor plugins.
+- tools/: setup, validation, and asset-pipeline utilities.
+- tests/: future automated project tests.
 
 ## Dependency Boundaries
 
+- World Region Builder owns region-scene creation from the shared template and basic structural validation.
 - Terrain3D owns editable terrain authoring and its native terrain rendering/instancing workflow.
 - ProtonScatter is an optional tool for procedural placement of general packed scenes.
 - Godot's built-in Jolt Physics is the selected 3D physics backend.

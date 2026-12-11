@@ -459,8 +459,8 @@ func _test_world_composition_and_runtime_movement() -> void:
 	obstruction_box.size = Vector3(1.4, 1.4, 1.4)
 	obstruction_collision.shape = obstruction_box
 	obstruction.add_child(obstruction_collision)
-	obstruction.global_position = arm_start.lerp(arm_end, 0.5)
 	world.add_child(obstruction)
+	obstruction.global_position = arm_start.lerp(arm_end, 0.5)
 	await process_frame
 	await _wait_physics_frames(4)
 	var obstructed_length := spring_arm.get_hit_length()

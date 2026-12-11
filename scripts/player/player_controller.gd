@@ -140,7 +140,14 @@ func _try_step_up(horizontal_motion: Vector3) -> bool:
 	var obstacle_collision := KinematicCollision3D.new()
 	if not test_move(global_transform, horizontal_motion, obstacle_collision):
 		return false
-	if obstacle_collision.get_normal().dot(Vector3.UP) >= cos(floor_max_angle):
+
+	# Rounded capsule corners can report an upward normal on the vertical face
+	# of a small step. Do not reject that contact until its landing height is known.
+	var obstacle_normal := obstacle_collision.get_normal()
+	if (
+		obstacle_normal.dot(Vector3.UP) >= cos(floor_max_angle)
+		and obstacle_normal.y >= 0.95
+	):
 		return false
 
 	var upward_motion := Vector3.UP * movement_config.step_height
@@ -161,7 +168,14 @@ func _try_step_up(horizontal_motion: Vector3) -> bool:
 	if landing_collision.get_normal().dot(Vector3.UP) < cos(floor_max_angle):
 		return false
 
-	global_position += upward_motion
+	# Only step when the actual landing surface is above the current floor,
+	# but still within the configured step height. This also rejects flat ground
+	# and ordinary sloped-terrain contacts.
+	var rise_height := landing_collision.get_position().y - global_position.y
+	if rise_height <= 0.05 or rise_height > movement_config.step_height + safe_margin:
+		return false
+
+	global_position.y += rise_height
 	return true
 
 

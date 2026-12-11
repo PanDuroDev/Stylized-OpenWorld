@@ -1,43 +1,43 @@
 # Roadmap
 
-## المرحلة 0: الأساس التقني
+## Phase 0: Technical Foundation
 
-- [x] إنشاء مشروع Godot 4.8.
-- [x] إعداد المشهد الرئيسي.
-- [x] إضافة حركة لاعب أولية وقفز.
-- [x] إضافة مشهد بيئة مؤقت لاختبار الإضاءة وتوزيع الأشجار.
-- [x] توثيق سياسة الأصول والتراخيص.
+- [x] Create the Godot 4.8 project.
+- [x] Set up the main scene.
+- [x] Add basic player movement and jumping.
+- [x] Add a temporary environment scene for lighting and tree-layout tests.
+- [x] Document the asset and licensing workflow.
 
-## المرحلة 1: الهوية البصرية والأصول
+## Phase 1: Visual Direction and Assets
 
-- [ ] اعتماد مجموعة أصول أساسية متناسقة.
-- [ ] استيراد شخصية لاعب نهائية وRig مناسب.
-- [ ] استيراد حزمة نباتات وأشجار وصخور.
-- [ ] إضافة مبانٍ وعناصر بيئية معيارية.
-- [ ] إضافة تحريكات المشي والجري والقفز والوقوف.
-- [ ] إضافة مؤثرات صوتية أولية.
+- [ ] Select a cohesive baseline asset collection.
+- [ ] Import the final player character and a suitable rig.
+- [ ] Import a vegetation pack with trees, plants, and rocks.
+- [ ] Add modular buildings and environment props.
+- [ ] Add idle, walk, run, and jump animations.
+- [ ] Add initial sound effects.
 
-## المرحلة 2: نموذج لعب قابل للتجربة
+## Phase 2: Playable Prototype
 
-- [ ] تحسين التحكم والكاميرا.
-- [ ] إضافة نظام تفاعل مع العناصر.
-- [ ] إضافة واجهة بسيطة.
-- [ ] تصميم منطقة صغيرة مكتملة بصريًا.
-- [ ] اختبار الأداء على الجهاز المستهدف.
+- [ ] Improve player controls and camera behavior.
+- [ ] Add an interaction system.
+- [ ] Add a simple user interface.
+- [ ] Build one small, visually complete area.
+- [ ] Profile performance on the target hardware.
 
-## المرحلة 3: توسيع العالم
+## Phase 3: World Expansion
 
-- [ ] تقييم Terrain3D وإضافته بعد اختبار التوافق.
-- [ ] تقسيم العالم إلى مناطق.
-- [ ] إضافة نظام تحميل وإزالة المناطق عند الحاجة.
-- [ ] إضافة نقاط اهتمام ومسارات واستكشاف.
-- [ ] بناء أدوات لتوزيع البيئة بكفاءة.
+- [ ] Evaluate and integrate Terrain3D after compatibility testing.
+- [ ] Divide the world into regions.
+- [ ] Add region streaming and unloading where needed.
+- [ ] Add points of interest, paths, and exploration routes.
+- [ ] Build efficient environment-placement tools.
 
-## المرحلة 4: أنظمة اللعبة
+## Phase 4: Gameplay Systems
 
-- [ ] تحديد حلقة اللعب الأساسية.
-- [ ] إضافة المهام والتقدم والحفظ.
-- [ ] إضافة الشخصيات غير القابلة للعب.
-- [ ] إضافة الصوت والموسيقى النهائية.
+- [ ] Define the core gameplay loop.
+- [ ] Add quests, progression, and saving.
+- [ ] Add non-player characters (NPCs).
+- [ ] Add final audio and music.
 
-> لا تعتبر عناصر Graybox الحالية أصولًا نهائية. يجب استبدالها تدريجيًا بعد اعتماد الحزم الفنية.
+> The current graybox elements are not final assets. Replace them gradually after the art packs have been selected and verified.

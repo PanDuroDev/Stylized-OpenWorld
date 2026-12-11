@@ -1,0 +1,40 @@
+[gd_resource type="Terrain3DAssets" format=3]
+
+[ext_resource type="Texture2D" path="res://resources/terrain/validation_meadow/grass_albedo.tres" id="1_7y5ey"]
+[ext_resource type="Texture2D" path="res://resources/terrain/validation_meadow/grass_normal.tres" id="2_2auuq"]
+[ext_resource type="Texture2D" path="res://resources/terrain/validation_meadow/soil_albedo.tres" id="3_e7y7n"]
+[ext_resource type="Texture2D" path="res://resources/terrain/validation_meadow/soil_normal.tres" id="4_kudiv"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ahmq6"]
+albedo_color = Color(0.37, 0.57, 0.28, 1)
+roughness = 0.92
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_7lnqr"]
+name = "Meadow Tuft Placeholder"
+generated_type = 1
+height_offset = 0.85
+density = 10.0
+material_override = SubResource("StandardMaterial3D_ahmq6")
+generated_size = Vector2(1.25, 1.9)
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 96.0
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_yr2u2"]
+name = "Meadow Grass"
+albedo_texture = ExtResource("1_7y5ey")
+normal_texture = ExtResource("2_2auuq")
+roughness = 0.88
+uv_scale = 0.055
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_sfhqi"]
+name = "Warm Exposed Soil"
+id = 1
+albedo_texture = ExtResource("3_e7y7n")
+normal_texture = ExtResource("4_kudiv")
+roughness = 0.88
+uv_scale = 0.045
+
+[resource]
+mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_7lnqr")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_yr2u2"), SubResource("Terrain3DTextureAsset_sfhqi")])

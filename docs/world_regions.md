@@ -49,3 +49,12 @@ Keep region-only content inside its region scene. Do not put regional resources 
 A future region should choose an integer grid location and place its origin at that location multiplied by 256 m. Keep the same vertex spacing and coordinate orientation. Record intentional gaps, cliffs, rivers, or other transition design explicitly. Shared edges should be aligned by coordinates, not by visually estimating transforms.
 
 This convention does not implement streaming, world partitioning, cross-region blending, or automatic edge stitching. Those are later decisions that require multiple representative regions and measured load/memory behavior.
+
+
+## Procedural Terrain Generation
+
+The reusable Procedural Terrain Generator owns heightfield and material-control synthesis. It is separate from World Region Builder, which remains responsible for region scene creation and structural validation.
+
+The default Rolling Meadow uses a 256 m tile, 1 m vertex spacing, a 12 m target relief (with an 8–12 m measured acceptance range), globally sampled world coordinates, connected analytic valley corridors, one deliberately connected near-flat plain targeting 26% coverage, two semi-flat areas targeting 14% combined coverage, and slope/curvature/drainage-derived material blending. Near-flat cores target slopes at or below 2 degrees; semi-flat cores target 2–5 degrees. See procedural_terrain_generator.md for controls, equations, coverage/component metrics, research, limitations, deterministic border rules, and validation commands.
+
+Use the generator preview before writing a region. Its editor workflow refuses to overwrite loaded Terrain3D data or a non-empty output directory. The dedicated validation-meadow script requires the explicit --replace-existing flag and preserves the previous scene/data in backup paths before regeneration.

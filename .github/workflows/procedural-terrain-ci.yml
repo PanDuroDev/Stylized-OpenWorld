@@ -1,0 +1,160 @@
+name: Procedural Terrain Generator CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/procedural-terrain-ci.yml"
+      - "addons/procedural_terrain_generator/**"
+      - "tools/create_first_terrain_region.gd"
+      - "tools/validate_procedural_terrain.py"
+      - "tests/godot/procedural_terrain_generator_tests.gd"
+      - "tests/godot/procedural_terrain_visual_diagnostics.gd"
+      - "tests/godot/terrain3d_region_tests.gd"
+      - "project.godot"
+      - "docs/procedural_terrain_generator.md"
+      - "docs/world_regions.md"
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: Generate and validate low-relief Terrain3D region
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Select the PR head branch
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin "$GITHUB_HEAD_REF"
+          git checkout -B "$GITHUB_HEAD_REF" FETCH_HEAD
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare diagnostics directory
+        run: mkdir -p artifacts
+
+      - name: Download Godot 4.8 stable
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/godot-4.8-stable.zip"
+          INSTALL_DIR="$RUNNER_TEMP/godot-4.8-stable"
+          URL="https://downloads.godotengine.org/?version=4.8&flavor=stable&slug=linux.x86_64.zip&platform=linux.64"
+          curl --fail --location --retry 3 "$URL" --output "$ARCHIVE"
+          mkdir -p "$INSTALL_DIR"
+          unzip -q "$ARCHIVE" -d "$INSTALL_DIR"
+          GODOT_BIN="$(find "$INSTALL_DIR" -maxdepth 2 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          "$GODOT_BIN" --version | tee artifacts/godot-version.txt
+
+      - name: Install pinned Terrain3D 1.1.0
+        run: python3 tools/setup_editor_addons.py --only terrain3d
+
+      - name: Run existing Python setup tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Run the existing repository validator
+        run: python3 tools/validate_project.py
+
+      - name: Validate add-on integration
+        run: python3 tools/validate_procedural_terrain.py
+
+      - name: Import enabled editor plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="artifacts/editor-import.log"
+          "$GODOT_BIN" --headless --editor --path . --quit 2>&1 | tee "$LOG"
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|Failed to load GDExtension" "$LOG"; then
+            exit 1
+          fi
+
+      - name: Run existing Terrain3D extension and region-builder tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for TEST in terrain3d_extension_tests.gd region_builder_tests.gd; do
+            "$GODOT_BIN" --headless --path . --script "res://tests/godot/$TEST"
+          done
+
+      - name: Export before/after heightfield diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path . --script res://tests/godot/procedural_terrain_visual_diagnostics.gd 2>&1 | tee artifacts/visual-diagnostics.log
+
+      - name: Regenerate validation meadow with explicit backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="artifacts/terrain-generation.log"
+          /usr/bin/time -v "$GODOT_BIN" --headless --path . --script res://tools/create_first_terrain_region.gd -- --replace-existing 2>&1 | tee "$LOG"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR:" "$LOG"; then
+            exit 1
+          fi
+
+      - name: Run numerical generator tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="artifacts/procedural-terrain-tests.log"
+          "$GODOT_BIN" --headless --path . --script res://tests/godot/procedural_terrain_generator_tests.gd 2>&1 | tee "$LOG"
+          if grep -E "SCRIPT ERROR:|Parse Error:|FAIL:" "$LOG"; then
+            exit 1
+          fi
+
+      - name: Validate persisted Terrain3D region
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="artifacts/terrain3d-region-tests.log"
+          "$GODOT_BIN" --headless --path . --script res://tests/godot/terrain3d_region_tests.gd 2>&1 | tee "$LOG"
+          if grep -E "SCRIPT ERROR:|Parse Error:|ERROR:" "$LOG"; then
+            exit 1
+          fi
+
+      - name: Run procedural repository validator
+        run: python3 tools/validate_procedural_terrain.py
+
+      - name: Start main world scene
+        run: '"$GODOT_BIN" --headless --path . --quit-after 2'
+
+      - name: Commit generated validation-region resources to this PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scenes/world/regions/validation_meadow.tscn resources/terrain/validation_meadow/
+          if git diff --cached --quiet; then
+            echo "Generated region resources are already committed."
+          else
+            git commit -m "Regenerate validation meadow with controlled terrain model"
+            git push origin "HEAD:$GITHUB_HEAD_REF"
+          fi
+
+      - name: Upload generation diagnostics and persisted region
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procedural-terrain-validation
+          if-no-files-found: warn
+          path: |
+            artifacts/
+            scenes/world/regions/validation_meadow.tscn
+            resources/terrain/validation_meadow/

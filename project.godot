@@ -94,4 +94,4 @@ environment/defaults/default_clear_color=Color(0.55, 0.72, 0.82, 1)
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/world_region_builder/plugin.cfg", "res://addons/terrain_3d/plugin.cfg")
+enabled=PackedStringArray("res://addons/world_region_builder/plugin.cfg", "res://addons/procedural_terrain_generator/plugin.cfg", "res://addons/terrain_3d/plugin.cfg")

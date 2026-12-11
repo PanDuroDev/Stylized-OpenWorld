@@ -11,7 +11,7 @@ This repository is currently focused on the **technical and world-authoring foun
 - Godot 4.8 with named, preconfigured input actions and the built-in Jolt Physics backend.
 - A world root with shared sky, sunlight, preview camera, and a region container.
 - A reusable World Region Builder template and editor dock.
-- Terrain3D 1.1.0 stable as the primary editable terrain and terrain-foliage workflow.
+- Terrain3D 1.1.0 stable as the primary editable terrain and terrain-foliage workflow, supported by an in-house deterministic Procedural Terrain Generator editor add-on with explicit broad plain and semi-flat landform controls.
 - One 256 m × 256 m Terrain3D validation meadow with saved height/control data, two procedural texture layers, and a small foliage-instancing sample.
 - A documented region naming, coordinate, boundary, and resource-storage convention.
 - Optional ProtonScatter setup support; it is not enabled as a project dependency.
@@ -51,16 +51,15 @@ Read docs/world_regions.md before adding another region. It defines naming, dime
 
 ## Regenerating the Validation Region
 
-The generator is deterministic and refuses to overwrite existing region content. After installing Terrain3D:
+The standalone **Procedural Terrain Generator** editor dock provides numerical previews and controlled generation for new Terrain3D regions. It requires an open scene with an empty Terrain3D node, two texture layers (grass and soil), and an output region ID.
 
-    godot --path . --script res://tools/create_first_terrain_region.gd
+To regenerate the committed validation meadow after installing Terrain3D:
 
-To regenerate intentionally, first back up and remove only:
+    godot --headless --path . --script res://tools/create_first_terrain_region.gd -- --replace-existing
 
-- scenes/world/regions/validation_meadow.tscn
-- resources/terrain/validation_meadow/
+The explicit replacement flag moves the existing scene and terrain resources to a timestamped backup before generating. If generation fails, the script removes the incomplete output and restores the backup. Review the generated region and keep its backup until acceptance checks pass.
 
-Then run the generator. Do not delete other region data.
+See docs/procedural_terrain_generator.md for the terrain model, controls, numerical limits, diagnostics, and test commands.
 
 ## Validation
 

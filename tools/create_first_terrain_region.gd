@@ -14,12 +14,20 @@ const GRASS_ALBEDO_PATH := TERRAIN_RESOURCE_ROOT + "/grass_albedo.tres"
 const GRASS_NORMAL_PATH := TERRAIN_RESOURCE_ROOT + "/grass_normal.tres"
 const SOIL_ALBEDO_PATH := TERRAIN_RESOURCE_ROOT + "/soil_albedo.tres"
 const SOIL_NORMAL_PATH := TERRAIN_RESOURCE_ROOT + "/soil_normal.tres"
+const BACKUP_RESOURCE_ROOT_PREFIX := "res://resources/terrain/validation_meadow.backup"
+const BACKUP_SCENE_PATH_PREFIX := REGION_SCENE_PATH + ".backup"
+const TerrainGeneratorCore = preload("res://addons/procedural_terrain_generator/procedural_terrain_generator_core.gd")
 
 const REGION_SIZE := 256
 const TEXTURE_SIZE := 128
 
 var _owns_resource_directory := false
 var _owns_scene_file := false
+var _backup_resource_directory := false
+var _backup_scene_file := false
+var _backup_resource_root := ""
+var _backup_scene_path := ""
+var _generation_result: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -28,7 +36,7 @@ func _initialize() -> void:
 
 func _generate() -> void:
 	var absolute_extension_path := ProjectSettings.globalize_path(EXTENSION_PATH)
-	if not GDExtensionManager.is_extension_loaded(absolute_extension_path):
+	if not ClassDB.class_exists("Terrain3D"):
 		var load_status: int = GDExtensionManager.load_extension(absolute_extension_path)
 		if load_status != 0 and load_status != 2:
 			_fail("Could not load Terrain3D 1.1.0 GDExtension. Load status: " + str(load_status))
@@ -38,12 +46,7 @@ func _generate() -> void:
 		_fail("Terrain3D 1.1.0 is unavailable. Install the pinned add-on first.")
 		return
 
-	if FileAccess.file_exists(REGION_SCENE_PATH):
-		_fail("The validation region already exists. Refusing to overwrite authored content.")
-		return
-
-	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(TERRAIN_RESOURCE_ROOT)):
-		_fail("The validation terrain resource directory already exists. Refusing to overwrite it.")
+	if not _prepare_output_paths():
 		return
 
 	var template := ResourceLoader.load(TEMPLATE_PATH) as PackedScene
@@ -155,21 +158,13 @@ func _generate() -> void:
 	terrain.set("material", material_resource)
 
 	var height_map := _create_height_map()
-	var control_map := Image.create_empty(
-		REGION_SIZE,
-		REGION_SIZE,
-		false,
-		Image.FORMAT_RF
-	)
-	control_map.fill(Color(0.0, 0.0, 0.0, 0.0))
-
-	# One 256 m region aligned to the world-grid origin at (0, 0).
+	# Height samples are already expressed in metres. Do not apply an extra height multiplier.
 	data.call(
 		"import_images",
-		[height_map, control_map, null],
+		[height_map, null, null],
 		Vector3.ZERO,
 		0.0,
-		24.0
+		1.0
 	)
 	_paint_two_layer_control_map(data)
 	data.call("calc_height_range", true)
@@ -220,47 +215,28 @@ func _generate() -> void:
 
 
 func _create_height_map() -> Image:
-	var image := Image.create_empty(
-		REGION_SIZE,
-		REGION_SIZE,
-		false,
-		Image.FORMAT_RF
-	)
-	var broad_noise := FastNoiseLite.new()
-	broad_noise.seed = 20261211
-	broad_noise.frequency = 0.017
-	broad_noise.fractal_octaves = 4
-	broad_noise.fractal_gain = 0.48
-
-	var ridge_noise := FastNoiseLite.new()
-	ridge_noise.seed = 20261212
-	ridge_noise.frequency = 0.038
-	ridge_noise.fractal_octaves = 3
-	ridge_noise.fractal_gain = 0.52
-
-	for z in range(REGION_SIZE):
-		for x in range(REGION_SIZE):
-			var broad := broad_noise.get_noise_2d(float(x), float(z))
-			var ridge := 1.0 - absf(ridge_noise.get_noise_2d(float(x), float(z)))
-			var height_value := broad * 0.72 + (ridge - 0.5) * 0.28
-			image.set_pixel(x, z, Color(height_value, 0.0, 0.0, 1.0))
-	return image
+	var settings := TerrainGeneratorCore.default_settings()
+	settings["seed"] = 20261211
+	settings["width"] = REGION_SIZE
+	settings["height"] = REGION_SIZE
+	settings["origin_x"] = 0.0
+	settings["origin_z"] = 0.0
+	settings["vertex_spacing"] = 1.0
+	_generation_result = TerrainGeneratorCore.generate(settings)
+	var metrics: Dictionary = _generation_result["metrics"]
+	print("PROCEDURAL_TERRAIN_METRICS ", JSON.stringify(metrics))
+	return _generation_result["height_map"]
 
 
 func _paint_two_layer_control_map(data: Object) -> void:
-	var edge_noise := FastNoiseLite.new()
-	edge_noise.seed = 20261213
-	edge_noise.frequency = 0.045
-
+	var soil_blend: PackedFloat32Array = _generation_result["soil_blend"]
 	for z in range(REGION_SIZE):
 		for x in range(REGION_SIZE):
 			var position := Vector3(float(x), 0.0, float(z))
-			var distance := Vector2(float(x) - 128.0, float(z) - 128.0).length()
-			var edge_variation := edge_noise.get_noise_2d(float(x), float(z)) * 0.08
-			var soil_blend := clampf((distance - 68.0) / 42.0 + edge_variation, 0.0, 1.0)
+			var index := z * REGION_SIZE + x
 			data.call("set_control_base_id", position, 0)
 			data.call("set_control_overlay_id", position, 1)
-			data.call("set_control_blend", position, soil_blend)
+			data.call("set_control_blend", position, soil_blend[index])
 			data.call("set_control_auto", position, false)
 
 	data.call(
@@ -269,6 +245,71 @@ func _paint_two_layer_control_map(data: Object) -> void:
 		true,
 		false
 	)
+
+
+func _prepare_output_paths() -> bool:
+	var has_scene := FileAccess.file_exists(REGION_SCENE_PATH)
+	var has_resources := DirAccess.dir_exists_absolute(
+		ProjectSettings.globalize_path(TERRAIN_RESOURCE_ROOT)
+	)
+	if not has_scene and not has_resources:
+		return true
+
+	if not OS.get_cmdline_user_args().has("--replace-existing"):
+		_fail(
+			"The validation region already contains authored data. Pass --replace-existing "
+			+ "to preserve a backup and regenerate it."
+		)
+		return false
+
+	var backup_suffix := str(int(Time.get_unix_time_from_system()))
+	var attempt := 0
+	_backup_resource_root = BACKUP_RESOURCE_ROOT_PREFIX + "_" + backup_suffix
+	_backup_scene_path = BACKUP_SCENE_PATH_PREFIX + "_" + backup_suffix
+	while (
+		DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_backup_resource_root))
+		or FileAccess.file_exists(_backup_scene_path)
+	):
+		attempt += 1
+		_backup_resource_root = BACKUP_RESOURCE_ROOT_PREFIX + "_" + backup_suffix + "_" + str(attempt)
+		_backup_scene_path = BACKUP_SCENE_PATH_PREFIX + "_" + backup_suffix + "_" + str(attempt)
+
+	if has_resources:
+		var resource_error: Error = DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(TERRAIN_RESOURCE_ROOT),
+			ProjectSettings.globalize_path(_backup_resource_root)
+		)
+		if resource_error != OK:
+			_fail("Could not back up the existing terrain data: " + error_string(resource_error))
+			return false
+		_backup_resource_directory = true
+
+	if has_scene:
+		var scene_error: Error = DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(REGION_SCENE_PATH),
+			ProjectSettings.globalize_path(_backup_scene_path)
+		)
+		if scene_error != OK:
+			_restore_backups()
+			_fail("Could not back up the existing validation scene: " + error_string(scene_error))
+			return false
+		_backup_scene_file = true
+	return true
+
+
+func _restore_backups() -> void:
+	if _backup_resource_directory:
+		DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(_backup_resource_root),
+			ProjectSettings.globalize_path(TERRAIN_RESOURCE_ROOT)
+		)
+		_backup_resource_directory = false
+	if _backup_scene_file:
+		DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(_backup_scene_path),
+			ProjectSettings.globalize_path(REGION_SCENE_PATH)
+		)
+		_backup_scene_file = false
 
 
 func _create_texture_asset(
@@ -396,4 +437,5 @@ func _fail(message: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(REGION_SCENE_PATH))
 	if _owns_resource_directory:
 		_remove_generated_directory(TERRAIN_RESOURCE_ROOT)
+	_restore_backups()
 	quit(1)

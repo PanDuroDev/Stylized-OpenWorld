@@ -217,6 +217,8 @@ def main() -> int:
     ):
         if f'"{action}"' not in controller_script:
             return fail(f"The player controller does not use the {action} Input Map action.")
+    if "_try_step_up(" not in controller_script or "step_height" not in controller_script:
+        return fail("The player controller is missing its configurable low-step handling.")
 
     camera_script = (ROOT / "scripts/player/third_person_camera_rig.gd").read_text(
         encoding="utf-8"
@@ -245,7 +247,7 @@ def main() -> int:
     print(f"Scenes checked: {len(scene_files)}")
     print(f"Input actions checked: {len(REQUIRED_INPUT_ACTIONS)}")
     print("Terrain3D validation scene and persisted data are present.")
-    print("Player scene, controller, tuning resource, spawn marker, and camera rig are present.")
+    print("Player scene, controller, low-step helper, tuning resource, spawn marker, and camera rig are present.")
     print("Project text is English-only.")
     return 0
 

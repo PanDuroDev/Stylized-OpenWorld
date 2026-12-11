@@ -99,6 +99,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= movement_config.gravity * delta
 
+	if is_on_floor() and velocity.y <= 0.0:
+		_try_step_up(horizontal_velocity * delta)
 	move_and_slide()
 
 	if wish_direction.length_squared() > 0.001:
@@ -109,6 +111,38 @@ func _physics_process(delta: float) -> void:
 			target_yaw,
 			1.0 - exp(-movement_config.rotation_speed * delta)
 		)
+
+
+func _try_step_up(horizontal_motion: Vector3) -> bool:
+	if movement_config.step_height <= 0.0 or horizontal_motion.length_squared() < 0.000001:
+		return false
+
+	var obstacle_collision := KinematicCollision3D.new()
+	if not test_move(global_transform, horizontal_motion, obstacle_collision):
+		return false
+	if obstacle_collision.get_normal().dot(Vector3.UP) >= cos(floor_max_angle):
+		return false
+
+	var upward_motion := Vector3.UP * movement_config.step_height
+	if test_move(global_transform, upward_motion):
+		return false
+
+	var raised_transform := global_transform.translated(upward_motion)
+	if test_move(raised_transform, horizontal_motion):
+		return false
+
+	var landing_collision := KinematicCollision3D.new()
+	var downward_motion := Vector3.DOWN * (
+		movement_config.step_height + floor_snap_length + safe_margin * 2.0
+	)
+	var landing_transform := raised_transform.translated(horizontal_motion)
+	if not test_move(landing_transform, downward_motion, landing_collision):
+		return false
+	if landing_collision.get_normal().dot(Vector3.UP) < cos(floor_max_angle):
+		return false
+
+	global_position += upward_motion
+	return true
 
 
 func _update_crouch_state() -> void:

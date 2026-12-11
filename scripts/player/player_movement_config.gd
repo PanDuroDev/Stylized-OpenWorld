@@ -18,6 +18,7 @@ extends Resource
 @export_range(0.7, 3.0, 0.05) var standing_height: float = 1.8
 @export_range(0.7, 2.0, 0.05) var crouching_height: float = 1.15
 @export_range(0.1, 30.0, 0.1) var crouch_transition_speed: float = 8.0
+@export_range(0.0, 0.75, 0.025) var step_height: float = 0.35
 @export_range(0.0, 80.0, 0.5) var maximum_slope_degrees: float = 48.0
 @export_range(0.0, 1.0, 0.01) var floor_snap_length: float = 0.35
 @export_range(0.0, 0.5, 0.01) var spawn_clearance: float = 0.08
@@ -45,6 +46,7 @@ func is_valid() -> bool:
 		and crouching_height >= 0.7
 		and crouching_height < standing_height
 		and crouch_transition_speed > 0.0
+		and step_height >= 0.0
 		and maximum_slope_degrees > 0.0
 		and maximum_slope_degrees < 89.0
 		and floor_snap_length >= 0.0
